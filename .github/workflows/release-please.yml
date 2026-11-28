@@ -15,6 +15,7 @@ jobs:
   release-please:
     name: release-please (maintain release PR / cut release)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
       pull-requests: write
