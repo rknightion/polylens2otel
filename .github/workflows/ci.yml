@@ -19,6 +19,7 @@ jobs:
   build-test:
     name: build / check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,15 +31,17 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: go.mod tidy check
-        run: |
-          if [[ -f internal/lensstream/stream.go ]] && rg -q 'pyroscope-go' cmd internal; then
-            just tidy-check
-          else
-            echo "::notice::Pinned WebSocket/Pyroscope dependencies are owned by pending L7/L14; the final exact-SHA gate must execute tidy-check."
-          fi
+      # The recipes of `just check` that no other job of this workflow runs. Left out because they
+      # already run on every pull request and push: `lint` (golangci-lint job; govet is in its
+      # standard set), `audit` (govulncheck job), `gen-check` (Grafana job), `secret-hygiene` (a step
+      # of ci-success) and `_compile-check` (`go test -race ./...` compiles every package).
+      # `tidy-check` now runs unconditionally, as it already did inside `just check`.
       - name: build / check
-        run: just check
+        run: |
+          just fmt-check
+          just tidy-check
+          just test
+          just doc-commands
 
   lint:
     name: golangci-lint
@@ -61,6 +64,7 @@ jobs:
   govulncheck:
     name: govulncheck
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,7 +94,22 @@ jobs:
           # This job creates release-shaped artifacts. Do not restore a PR-writable
           # dependency cache into that path; zizmor treats that as cache poisoning.
           cache: false
-      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+      # Pull requests build one target (linux/amd64) to prove the tree compiles and the config is
+      # valid; the full matrix and archives run on push to main and on the release PR (head ref
+      # release-please--*), where the release workflow builds the same set.
+      - name: goreleaser build (single target)
+        if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--') }}
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        env:
+          GOOS: linux
+          GOARCH: amd64
+        with:
+          distribution: goreleaser
+          version: "v2.20.3"
+          args: build --snapshot --clean --single-target
+      - name: goreleaser release (full matrix, snapshot)
+        if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
           version: "v2.20.3"
@@ -99,6 +118,7 @@ jobs:
   docker-build:
     name: docker image build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,22 +136,10 @@ jobs:
             COMMIT=${{ github.sha }}
             BUILD_DATE=${{ github.event.head_commit.timestamp || github.event.repository.updated_at }}
 
-  secret-hygiene:
-    name: public repository secret hygiene
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
-        with:
-          just-version: '1.59.0'
-      - name: check committed files for secrets
-        run: just secret-hygiene
-
   grafana:
     name: Grafana assets + generated docs
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -159,19 +167,58 @@ jobs:
       contents: read
     uses: rknightion/.github/.github/workflows/privacy-sweep.yml@a6e7f83c8fd233841120fc14c0412124a445c306 # v1.35.0
 
-  # The Backlog.md board is retired: issues are the queue. A pull request may delete files under
-  # backlog/ or move them out, never add or change one there. Reads the file list from the API, so
-  # no pull request code is checked out.
-  backlog-freeze:
-    name: backlog/ is frozen
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
+  # zizmor fails a pull request on any finding (enforce); push runs upload SARIF instead.
+  zizmor:
     permissions:
       contents: read
-      pull-requests: read
+      security-events: write
+      actions: read
+    uses: rknightion/.github/.github/workflows/zizmor.yml@a6e7f83c8fd233841120fc14c0412124a445c306 # v1.35.0
+    with:
+      enforce: true
+
+  ci-success:
+    name: ci-success
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: always()
+    permissions:
+      contents: read
+      pull-requests: read # backlog freeze step reads the pull request file list
+    needs: [build-test, lint, govulncheck, goreleaser-snapshot, docker-build, grafana, privacy-sweep, zizmor]
     steps:
-      - name: Refuse additions and changes under backlog/
+      - name: Fail if any required job did not pass
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          echo "A required job failed or was cancelled: ${{ join(needs.*.result, ', ') }}"
+          exit 1
+      # A skipped job reports success, so on a pull request the pull request checks must have
+      # actually run and passed.
+      - name: Fail if a pull request check did not run
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PRIVACY_SWEEP: ${{ needs.privacy-sweep.result }}
+        run: |
+          if [[ "$PRIVACY_SWEEP" != "success" ]]; then
+            echo "privacy-sweep: ${PRIVACY_SWEEP}; it must pass on a pull request"
+            exit 1
+          fi
+      # Two small guards run here instead of as jobs of their own: each takes seconds, and always()
+      # keeps them running when an earlier step failed so neither is ever skipped.
+      - name: checkout for the secret hygiene check
+        if: ${{ always() }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        if: ${{ always() }}
+        with:
+          just-version: '1.59.0'
+      - name: public repository secret hygiene
+        if: ${{ always() }}
+        run: just secret-hygiene
+      - name: backlog/ is frozen
+        if: ${{ always() && github.event_name == 'pull_request' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -196,39 +243,5 @@ jobs:
             exit 1
           fi
           echo "No file under backlog/ is added or changed."
-
-  # zizmor fails a pull request on any finding (enforce); push runs upload SARIF instead.
-  zizmor:
-    permissions:
-      contents: read
-      security-events: write
-      actions: read
-    uses: rknightion/.github/.github/workflows/zizmor.yml@a6e7f83c8fd233841120fc14c0412124a445c306 # v1.35.0
-    with:
-      enforce: true
-
-  ci-success:
-    name: ci-success
-    runs-on: ubuntu-latest
-    if: always()
-    needs: [build-test, lint, govulncheck, goreleaser-snapshot, docker-build, secret-hygiene, grafana, privacy-sweep, backlog-freeze, zizmor]
-    steps:
-      - name: Fail if any required job did not pass
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
-        run: |
-          echo "A required job failed or was cancelled: ${{ join(needs.*.result, ', ') }}"
-          exit 1
-      # A skipped job reports success, so on a pull request the pull request checks must have
-      # actually run and passed.
-      - name: Fail if a pull request check did not run
-        if: ${{ github.event_name == 'pull_request' }}
-        env:
-          PRIVACY_SWEEP: ${{ needs.privacy-sweep.result }}
-          BACKLOG_FREEZE: ${{ needs.backlog-freeze.result }}
-        run: |
-          if [[ "$PRIVACY_SWEEP" != "success" || "$BACKLOG_FREEZE" != "success" ]]; then
-            echo "privacy-sweep: ${PRIVACY_SWEEP}, backlog-freeze: ${BACKLOG_FREEZE}; all must pass on a pull request"
-            exit 1
-          fi
       - name: All required jobs passed
         run: echo "ci-success — ${{ join(needs.*.result, ', ') }}"
