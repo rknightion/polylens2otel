@@ -6,7 +6,7 @@ Credentials are environment-only. The loader rejects a YAML file containing any 
 
 - Lens client secret
 - Phone administrator password
-- Grafana Cloud token
+- Grafana Cloud token (optional; needed only with Grafana Cloud, and then set together with `otlp.grafana_cloud.instance_id`)
 - Pyroscope basic-auth password
 
 The generated [environment reference](env-vars.md) describes every key.

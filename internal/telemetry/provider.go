@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"net/url"
 	"strings"
 	"time"
 
@@ -38,6 +39,7 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 	if o.InstanceID != "" && o.Token != "" {
 		h["Authorization"] = "Basic " + base64.StdEncoding.EncodeToString([]byte(o.InstanceID+":"+o.Token))
 	}
+	// Grafana Cloud credentials are optional: with none, no Authorization header is sent.
 	base := strings.TrimRight(o.Endpoint, "/")
 	var mx sdkmetric.Exporter
 	var lx sdklog.Exporter
@@ -63,10 +65,23 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 			return nil, err
 		}
 	case "grpc":
+		// gRPC exporters take host:port. Accept a URL too: use its host, and treat
+		// an http:// scheme as plaintext so the endpoint does not need insecure set.
+		grpcInsecure := o.Insecure
+		if strings.Contains(base, "://") {
+			u, parseErr := url.Parse(base)
+			if parseErr != nil || u.Host == "" {
+				return nil, errors.New("invalid OTLP gRPC endpoint")
+			}
+			base = u.Host
+			if u.Scheme == "http" {
+				grpcInsecure = true
+			}
+		}
 		mo := []otlpmetricgrpc.Option{otlpmetricgrpc.WithEndpoint(base), otlpmetricgrpc.WithHeaders(h)}
 		lo := []otlploggrpc.Option{otlploggrpc.WithEndpoint(base), otlploggrpc.WithHeaders(h)}
 		to := []otlptracegrpc.Option{otlptracegrpc.WithEndpoint(base), otlptracegrpc.WithHeaders(h)}
-		if o.Insecure {
+		if grpcInsecure {
 			mo = append(mo, otlpmetricgrpc.WithInsecure())
 			lo = append(lo, otlploggrpc.WithInsecure())
 			to = append(to, otlptracegrpc.WithInsecure())

@@ -206,9 +206,20 @@ func envTransform(key, value string) (string, any) {
 
 func (c Config) Validate() error {
 	var missing []string
+	// Grafana Cloud credentials are optional (a plain OTLP endpoint needs none)
+	// but are a pair: a half-configured credential is a mistake.
+	cloudInstanceSet := strings.TrimSpace(c.OTLP.GrafanaCloud.InstanceID) != ""
+	cloudTokenSet := strings.TrimSpace(c.OTLP.GrafanaCloud.Token) != ""
+	if cloudInstanceSet != cloudTokenSet {
+		if !cloudInstanceSet {
+			missing = append(missing, "otlp.grafana_cloud.instance_id")
+		}
+		if !cloudTokenSet {
+			missing = append(missing, "otlp.grafana_cloud.token")
+		}
+	}
 	for key, value := range map[string]string{
-		"otlp.endpoint": c.OTLP.Endpoint, "otlp.grafana_cloud.instance_id": c.OTLP.GrafanaCloud.InstanceID,
-		"otlp.grafana_cloud.token": c.OTLP.GrafanaCloud.Token,
+		"otlp.endpoint": c.OTLP.Endpoint,
 	} {
 		if strings.TrimSpace(value) == "" {
 			missing = append(missing, key)

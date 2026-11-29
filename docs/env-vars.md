@@ -36,9 +36,9 @@ Configuration precedence is defaults, YAML, then `PL2O_` environment variables. 
 | `log.level` | `string` | `info` | `PL2O_LOG__LEVEL` | No | Optional | Application log level. |
 | `otlp.endpoint` | `string` | `` | `PL2O_OTLP__ENDPOINT` | No | Required | OTLP collector endpoint. |
 | `otlp.export_interval` | `duration` | `15s` | `PL2O_OTLP__EXPORT_INTERVAL` | No | Optional | OTLP metric export interval. |
-| `otlp.grafana_cloud.instance_id` | `string` | `` | `PL2O_OTLP__GRAFANA_CLOUD__INSTANCE_ID` | No | Required | Grafana Cloud instance ID. |
-| `otlp.grafana_cloud.token` | `string` | `` | `PL2O_OTLP__GRAFANA_CLOUD__TOKEN` | Yes (environment only) | Required | Grafana Cloud access token; supply only through the environment. |
-| `otlp.insecure` | `bool` | `false` | `PL2O_OTLP__INSECURE` | No | Optional | Allow an insecure OTLP transport. |
+| `otlp.grafana_cloud.instance_id` | `string` | `` | `PL2O_OTLP__GRAFANA_CLOUD__INSTANCE_ID` | No | Required together for Grafana Cloud | Grafana Cloud instance ID; optional, set together with the token. Leave both empty for a plain OTLP endpoint, which is sent no Authorization header. |
+| `otlp.grafana_cloud.token` | `string` | `` | `PL2O_OTLP__GRAFANA_CLOUD__TOKEN` | Yes (environment only) | Required together for Grafana Cloud | Grafana Cloud access token; supply only through the environment. |
+| `otlp.insecure` | `bool` | `false` | `PL2O_OTLP__INSECURE` | No | Optional | Allow an insecure (plaintext) OTLP transport. An http:// endpoint is plaintext for the http protocol, and the http:// scheme also implies it for grpc. |
 | `otlp.protocol` | `string` | `http` | `PL2O_OTLP__PROTOCOL` | No | Optional | OTLP transport protocol; validation permits http or grpc. |
 | `phone.auth.from_lens_policy` | `bool` | `true` | `PL2O_PHONE__AUTH__FROM_LENS_POLICY` | No | Optional | Prefer credentials from the selected Lens policy; defaults to true. Set false to use only the configured password. |
 | `phone.auth.password` | `string` | `` | `PL2O_PHONE__AUTH__PASSWORD` | Yes (environment only) | Required when phone.enabled is true | Digest authentication password; supply only through the environment when phone collection is enabled. |
@@ -67,4 +67,4 @@ phone:
 
 ## Secret environment variables
 
-Set required secrets through the process environment, never in YAML: `PL2O_LENS__CLIENT_SECRET` (when Lens collection is enabled), `PL2O_PHONE__AUTH__PASSWORD` (when phones are enabled), `PL2O_OTLP__GRAFANA_CLOUD__TOKEN`, and `PL2O_PROFILING__PYROSCOPE__BASIC_AUTH_PASSWORD` when Pyroscope authentication is used.
+Set required secrets through the process environment, never in YAML: `PL2O_LENS__CLIENT_SECRET` (when Lens collection is enabled), `PL2O_PHONE__AUTH__PASSWORD` (when phones are enabled), `PL2O_OTLP__GRAFANA_CLOUD__TOKEN` (only with Grafana Cloud, together with its instance ID), and `PL2O_PROFILING__PYROSCOPE__BASIC_AUTH_PASSWORD` when Pyroscope authentication is used.

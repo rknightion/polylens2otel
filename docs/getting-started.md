@@ -21,6 +21,8 @@ export PL2O_LENS__CLIENT_ID='<client-id>'
 export PL2O_LENS__CLIENT_SECRET='<client-secret>'
 export PL2O_PHONE__AUTH__PASSWORD='<phone-password>'
 export PL2O_OTLP__ENDPOINT='https://otlp.example.com/otlp'
+# Grafana Cloud only. Omit both for a plain OTLP collector, e.g.
+# PL2O_OTLP__ENDPOINT=http://collector.example:4318, which is sent no Authorization header.
 export PL2O_OTLP__GRAFANA_CLOUD__INSTANCE_ID='<instance-id>'
 export PL2O_OTLP__GRAFANA_CLOUD__TOKEN='<token>'
 bin/polylens2otel -config config.yaml

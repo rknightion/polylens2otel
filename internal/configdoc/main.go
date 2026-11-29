@@ -77,9 +77,9 @@ var comments = map[string]string{
 	"collectors.selfobs_internal":             "Emission interval for exporter self-observability.",
 	"otlp.endpoint":                           "OTLP collector endpoint.",
 	"otlp.protocol":                           "OTLP transport protocol; validation permits http or grpc.",
-	"otlp.insecure":                           "Allow an insecure OTLP transport.",
+	"otlp.insecure":                           "Allow an insecure (plaintext) OTLP transport. An http:// endpoint is plaintext for the http protocol, and the http:// scheme also implies it for grpc.",
 	"otlp.export_interval":                    "OTLP metric export interval.",
-	"otlp.grafana_cloud.instance_id":          "Grafana Cloud instance ID.",
+	"otlp.grafana_cloud.instance_id":          "Grafana Cloud instance ID; optional, set together with the token. Leave both empty for a plain OTLP endpoint, which is sent no Authorization header.",
 	"otlp.grafana_cloud.token":                "Grafana Cloud access token; supply only through the environment.",
 	"profiling.pyroscope.endpoint":            "Pyroscope endpoint. Empty leaves profiling endpoint unset.",
 	"profiling.pyroscope.application":         "Pyroscope application name.",
@@ -229,8 +229,10 @@ func defaultValue(v reflect.Value) string {
 
 func required(key string) string {
 	switch key {
-	case "otlp.endpoint", "otlp.grafana_cloud.instance_id", "otlp.grafana_cloud.token", "state.dir":
+	case "otlp.endpoint", "state.dir":
 		return "Required"
+	case "otlp.grafana_cloud.instance_id", "otlp.grafana_cloud.token":
+		return "Required together for Grafana Cloud"
 	case "lens.client_id", "lens.client_secret":
 		return "Required together for Lens collection"
 	case "phone.auth.password":
@@ -278,7 +280,7 @@ func renderDocs(fields []field) []byte {
 		}
 		fmt.Fprintf(&b, "| `%s` | `%s` | `%s` | `%s` | %s | %s | %s |\n", f.Key, f.Type, escapeTable(f.Default), envName(f.Key), secret, f.Required, f.Comment)
 	}
-	b.WriteString("\n## Static phone targets\n\n`phone.targets` is a YAML map of device IDs to DNS names or addresses. With Lens credentials, it is an explicit override for Lens `internalIp`; no LAN discovery or scanning occurs. Without Lens credentials, only these static targets are collected and each key must be the phone certificate's 12-hex-digit MAC, which preserves the mandatory certificate-CN identity check before credentials are sent. Configure zero or one `lens.tenants` entry to select the telemetry tenant; an empty list uses `_discovery`.\n\n```yaml\nphone:\n  targets:\n    '482567000001': phone.example.invalid\n```\n\n## Secret environment variables\n\nSet required secrets through the process environment, never in YAML: `PL2O_LENS__CLIENT_SECRET` (when Lens collection is enabled), `PL2O_PHONE__AUTH__PASSWORD` (when phones are enabled), `PL2O_OTLP__GRAFANA_CLOUD__TOKEN`, and `PL2O_PROFILING__PYROSCOPE__BASIC_AUTH_PASSWORD` when Pyroscope authentication is used.\n")
+	b.WriteString("\n## Static phone targets\n\n`phone.targets` is a YAML map of device IDs to DNS names or addresses. With Lens credentials, it is an explicit override for Lens `internalIp`; no LAN discovery or scanning occurs. Without Lens credentials, only these static targets are collected and each key must be the phone certificate's 12-hex-digit MAC, which preserves the mandatory certificate-CN identity check before credentials are sent. Configure zero or one `lens.tenants` entry to select the telemetry tenant; an empty list uses `_discovery`.\n\n```yaml\nphone:\n  targets:\n    '482567000001': phone.example.invalid\n```\n\n## Secret environment variables\n\nSet required secrets through the process environment, never in YAML: `PL2O_LENS__CLIENT_SECRET` (when Lens collection is enabled), `PL2O_PHONE__AUTH__PASSWORD` (when phones are enabled), `PL2O_OTLP__GRAFANA_CLOUD__TOKEN` (only with Grafana Cloud, together with its instance ID), and `PL2O_PROFILING__PYROSCOPE__BASIC_AUTH_PASSWORD` when Pyroscope authentication is used.\n")
 	return []byte(b.String())
 }
 

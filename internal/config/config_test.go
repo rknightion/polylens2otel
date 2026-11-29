@@ -57,6 +57,31 @@ func TestLoadRejectsSecretsInYAML(t *testing.T) {
 	}
 }
 
+func TestValidateAllowsPlainOTLPEndpointWithoutCredentials(t *testing.T) {
+	for _, endpoint := range []string{"http://collector.example:4318", "https://collector.example:4318"} {
+		cfg := Default()
+		cfg.Phone.Enabled = false
+		cfg.OTLP.Endpoint = endpoint
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("%s: %v", endpoint, err)
+		}
+	}
+}
+
+func TestValidateRejectsHalfConfiguredGrafanaCloudCredentials(t *testing.T) {
+	cfg := Default()
+	cfg.OTLP.Endpoint = "https://example.com/otlp"
+	cfg.OTLP.GrafanaCloud.InstanceID = "1"
+	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "otlp.grafana_cloud.token") {
+		t.Fatalf("instance without token: %v", err)
+	}
+	cfg.OTLP.GrafanaCloud.InstanceID = ""
+	cfg.OTLP.GrafanaCloud.Token = "secret"
+	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "otlp.grafana_cloud.instance_id") {
+		t.Fatalf("token without instance: %v", err)
+	}
+}
+
 func TestValidateRequiresPhoneOverrideSafetyFields(t *testing.T) {
 	cfg := Default()
 	cfg.Lens.ClientID = "id"
