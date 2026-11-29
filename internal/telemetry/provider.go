@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"net/url"
 	"strings"
 	"time"
 
@@ -38,6 +39,7 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 	if o.InstanceID != "" && o.Token != "" {
 		h["Authorization"] = "Basic " + base64.StdEncoding.EncodeToString([]byte(o.InstanceID+":"+o.Token))
 	}
+	// Grafana Cloud credentials are optional: with none, no Authorization header is sent.
 	base := strings.TrimRight(o.Endpoint, "/")
 	var mx sdkmetric.Exporter
 	var lx sdklog.Exporter
@@ -63,10 +65,15 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 			return nil, err
 		}
 	case "grpc":
+		grpcBase, grpcInsecure, gerr := normaliseGRPCEndpoint(base, o.Insecure)
+		if gerr != nil {
+			return nil, gerr
+		}
+		base = grpcBase
 		mo := []otlpmetricgrpc.Option{otlpmetricgrpc.WithEndpoint(base), otlpmetricgrpc.WithHeaders(h)}
 		lo := []otlploggrpc.Option{otlploggrpc.WithEndpoint(base), otlploggrpc.WithHeaders(h)}
 		to := []otlptracegrpc.Option{otlptracegrpc.WithEndpoint(base), otlptracegrpc.WithHeaders(h)}
-		if o.Insecure {
+		if grpcInsecure {
 			mo = append(mo, otlpmetricgrpc.WithInsecure())
 			lo = append(lo, otlploggrpc.WithInsecure())
 			to = append(to, otlptracegrpc.WithInsecure())
@@ -97,6 +104,23 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 	otel.SetTracerProvider(tp)
 	return &Providers{Emitter: NewEmitter(mp.Meter(o.ServiceName), lp.Logger(o.ServiceName), tp.Tracer(o.ServiceName)), metrics: mp, logs: lp, traces: tp}, nil
 }
+
+// normaliseGRPCEndpoint prepares a gRPC endpoint. gRPC exporters take host:port
+// or a native gRPC target such as dns:///name:4317 or unix:///path, and those
+// pass through unchanged. Only http and https URLs are rewritten: the result is
+// the URL host, and an http scheme means plaintext so insecure need not be set.
+func normaliseGRPCEndpoint(endpoint string, insecure bool) (string, bool, error) {
+	scheme, _, found := strings.Cut(endpoint, "://")
+	if !found || (scheme != "http" && scheme != "https") {
+		return endpoint, insecure, nil
+	}
+	u, err := url.Parse(endpoint)
+	if err != nil || u.Host == "" {
+		return "", false, errors.New("invalid OTLP gRPC endpoint")
+	}
+	return u.Host, insecure || scheme == "http", nil
+}
+
 func (p *Providers) Shutdown(ctx context.Context) error {
 	return errors.Join(p.metrics.Shutdown(ctx), p.logs.Shutdown(ctx), p.traces.Shutdown(ctx))
 }

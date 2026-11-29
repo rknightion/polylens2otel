@@ -85,12 +85,12 @@ otlp:
   endpoint: ""
   # OTLP transport protocol; validation permits http or grpc.
   protocol: "http"
-  # Allow an insecure OTLP transport.
+  # Allow an insecure (plaintext) OTLP transport. An http:// endpoint is plaintext for the http protocol, and the http:// scheme also implies it for grpc.
   insecure: false
   # OTLP metric export interval.
   export_interval: 15s
   grafana_cloud:
-    # Grafana Cloud instance ID.
+    # Grafana Cloud instance ID; optional, set together with the token. Leave both empty for a plain OTLP endpoint, which is sent no Authorization header.
     instance_id: ""
     # otlp.grafana_cloud.token is secret; set PL2O_OTLP__GRAFANA_CLOUD__TOKEN in the environment.
 profiling:
