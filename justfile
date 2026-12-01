@@ -8,7 +8,7 @@ golangci_lint_version := "v2.15.0"
 # renovate: datasource=github-tags depName=golang/vuln
 govulncheck_version := "v1.10.0"
 # renovate: datasource=github-tags depName=norwoodj/helm-docs
-helm_docs_version := "v1.14.2"
+helm_docs_version := "v1.15.0"
 cloud_helm_version := "v4.2.2"
 
 version := `git describe --tags --always --dirty 2>/dev/null || echo dev`
