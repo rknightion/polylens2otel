@@ -17,8 +17,7 @@ class GeneratedArtefactTests(unittest.TestCase):
     @staticmethod
     def _queries(panel):
         return [
-            query["spec"]["query"]["spec"]
-            for query in panel["spec"]["data"]["spec"]["queries"]
+            query["spec"]["query"]["spec"] for query in panel["spec"]["data"]["spec"]["queries"]
         ]
 
     def test_dashboard_is_v2_with_the_complete_top_level_tab_set(self):
@@ -29,7 +28,15 @@ class GeneratedArtefactTests(unittest.TestCase):
         self.assertEqual(dashboard["spec"]["layout"]["kind"], "TabsLayout")
         self.assertEqual(
             [tab["spec"]["title"] for tab in dashboard["spec"]["layout"]["spec"]["tabs"]],
-            ["Overview", "Lens fleet", "Phone REST", "Calls & logs", "Self-o11y", "Traces", "Profiles"],
+            [
+                "Overview",
+                "Lens fleet",
+                "Phone REST",
+                "Calls & logs",
+                "Self-o11y",
+                "Traces",
+                "Profiles",
+            ],
         )
 
     def test_dashboard_targets_the_generated_project_folder(self):
@@ -48,7 +55,9 @@ class GeneratedArtefactTests(unittest.TestCase):
         rendered = json.dumps(build_dashboard.render())
         waivers = json.loads(build_dashboard.WAIVERS.read_text())["metrics"]
         for metric in cat["metrics"]:
-            self.assertTrue(metric["prometheus"] in rendered or metric["name"] in waivers, metric["name"])
+            self.assertTrue(
+                metric["prometheus"] in rendered or metric["name"] in waivers, metric["name"]
+            )
 
     def test_catalog_prometheus_names_follow_the_exported_normalization_contract(self):
         for metric in build_dashboard.catalog()["metrics"]:
@@ -100,10 +109,7 @@ class GeneratedArtefactTests(unittest.TestCase):
             "Collectors healthy",
             "Fleet connectivity",
         ]:
-            expressions = [
-                query["expr"]
-                for query in self._queries(self._panel(dashboard, title))
-            ]
+            expressions = [query["expr"] for query in self._queries(self._panel(dashboard, title))]
             self.assertTrue(
                 all("without (service_version)" in expression for expression in expressions),
                 (title, expressions),
@@ -113,7 +119,7 @@ class GeneratedArtefactTests(unittest.TestCase):
         dashboard = build_dashboard.render()
         query = self._queries(self._panel(dashboard, "Lens CDR records"))[0]["expr"]
         self.assertIn("rate(", query)
-        self.assertIn("event_name=\"polylens.cdr\"", query)
+        self.assertIn('event_name="polylens.cdr"', query)
         self.assertIn("[5m]", query)
         self.assertNotIn("$__rate_interval", query)
         self.assertNotIn("unwrap", query)
@@ -144,7 +150,9 @@ class GeneratedArtefactTests(unittest.TestCase):
 
     def test_uptime_stat_does_not_use_grafanas_misleading_default_threshold(self):
         dashboard = build_dashboard.render()
-        defaults = self._panel(dashboard, "Uptime")["spec"]["vizConfig"]["spec"]["fieldConfig"]["defaults"]
+        defaults = self._panel(dashboard, "Uptime")["spec"]["vizConfig"]["spec"]["fieldConfig"][
+            "defaults"
+        ]
         self.assertEqual(
             defaults["thresholds"],
             {"mode": "absolute", "steps": [{"value": None, "color": "green"}]},
