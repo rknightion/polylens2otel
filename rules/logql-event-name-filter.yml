@@ -1,0 +1,11 @@
+id: logql-event-name-filter
+language: Python
+severity: error
+message: Select the service stream first, then filter structured metadata with `| event_name=...` outside the braces.
+files:
+  - grafana/**/*.py
+ignores:
+  - grafana/tests/**
+rule:
+  kind: string
+  regex: '\{\s*(?:[^{}\r\n]*,\s*)?event_name\s*(?:=~|!~|!=|=)'

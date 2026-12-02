@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Check that commands documented in README.md and docs/ have real entry points."""
 
 from __future__ import annotations

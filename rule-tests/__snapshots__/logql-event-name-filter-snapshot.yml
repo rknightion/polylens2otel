@@ -1,0 +1,20 @@
+id: logql-event-name-filter
+snapshots:
+  "loki('sum(rate({service_name=\"polylens2otel\", event_name =~ \"synthetic.*\"} [5m]))')\n":
+    labels:
+    - source: "'sum(rate({service_name=\"polylens2otel\", event_name =~ \"synthetic.*\"} [5m]))'"
+      style: primary
+      start: 5
+      end: 82
+  "loki('{ event_name != \"polylens.cdr\", service_name=\"polylens2otel\" }')\n":
+    labels:
+    - source: "'{ event_name != \"polylens.cdr\", service_name=\"polylens2otel\" }'"
+      style: primary
+      start: 5
+      end: 69
+  "loki('{event_name=\"polylens.cdr\"}')\n":
+    labels:
+    - source: "'{event_name=\"polylens.cdr\"}'"
+      style: primary
+      start: 5
+      end: 34

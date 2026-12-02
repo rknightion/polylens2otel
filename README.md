@@ -20,6 +20,10 @@ just build
 just check
 ```
 
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) before running the
+checks. The Python version and locked tools are for the repository helpers only; the exporter
+still builds and runs without Python.
+
 `just build` embeds the resolved version, source commit, and UTC build date in
 the binary. `just image` passes the same three values into the image build;
 without explicit overrides they are derived from the local Git checkout and the

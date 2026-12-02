@@ -53,7 +53,8 @@ bin/
 dist/
 THIRD_PARTY_NOTICES.md
 
-# Python generator caches.
+# Python tooling and generator caches.
+.venv/
 __pycache__/
 
 # loop-pi (pi-subagents writes .pi/subagents/)

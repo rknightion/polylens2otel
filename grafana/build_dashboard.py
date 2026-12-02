@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Generate the comprehensive Grafana v2 dynamic dashboard."""
 
 from __future__ import annotations
@@ -6,8 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 
-from common import ROOT, catalog, dump_json, write_or_check
 import v2
+from common import ROOT, catalog, dump_json, write_or_check
 
 OUT = ROOT / "dashboards" / "polylens2otel.json"
 FOLDER_OUT = ROOT / "dashboards" / "_folder.json"
