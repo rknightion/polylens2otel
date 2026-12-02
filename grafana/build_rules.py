@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Generate alert rules using catalog-resolved Prometheus names."""
 
 from __future__ import annotations

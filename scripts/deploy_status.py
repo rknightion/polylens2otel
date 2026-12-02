@@ -1,12 +1,10 @@
 """Read exact publication and runtime evidence for a protected PolyLens revision."""
 
 import base64
-from datetime import datetime, timezone
 import hashlib
 import json
 import math
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
@@ -14,7 +12,8 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
-
+from datetime import UTC, datetime
+from pathlib import Path
 
 REPO = "rknightion/polylens2otel"
 IMAGE = f"ghcr.io/{REPO}"
@@ -323,7 +322,7 @@ def prerelease_version(registry, sha, digest):
         and PRERELEASE_TAG.fullmatch(release["tag_name"])
     ]
     require(
-        len(matches) == 1 and utc(matches[0]["published_at"]) <= datetime.now(timezone.utc),
+        len(matches) == 1 and utc(matches[0]["published_at"]) <= datetime.now(UTC),
         "the signed rolling image lacks one exact published prerelease",
     )
     tag = matches[0]["tag_name"]
@@ -649,7 +648,7 @@ def verify(sha, mode, config):
     else:
         expected_version = edge_version(sha, identity)
         version_kind = "signed Edge version"
-    at = cutoff or datetime.now(timezone.utc)
+    at = cutoff or datetime.now(UTC)
     health = live_health(config, sha, at, expected_version, version_kind=version_kind)
     if not cutoff:
         require(

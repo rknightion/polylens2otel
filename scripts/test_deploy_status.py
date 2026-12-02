@@ -2,18 +2,20 @@
 
 import base64
 import contextlib
-from datetime import datetime
 import hashlib
 import io
 import json
 import os
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 import urllib.error
 import urllib.parse
+from datetime import datetime
+from email.message import Message
+from pathlib import Path
+from typing import Any
+from unittest.mock import patch
 
 import deploy_status as deploy
 
@@ -51,7 +53,8 @@ class DeploymentEvidence(unittest.TestCase):
         config_file = scratch / "config.json"
         config_file.write_text(json.dumps(self.config))
         self.enterContext(patch.dict(os.environ, {"PL2O_DEPLOY_VERIFY_CONFIG": str(config_file)}))
-        self.github = {}
+        # Each fake API route returns a different JSON shape, including malformed ones.
+        self.github: dict[str, Any] = {}
         self.registry = {}
         self.labels = {
             "job": self.config["job"],
@@ -66,8 +69,8 @@ class DeploymentEvidence(unittest.TestCase):
         self.error_count = None
         self.stamp_labels = dict(self.labels)
         self.observed_at = []
-        self.branch = {"protected": True, "commit": {"sha": self.revision}}
-        self.github["/branches/main"] = self.branch
+        self.branch_commit = {"sha": self.revision}
+        self.github["/branches/main"] = {"protected": True, "commit": self.branch_commit}
         self.setup_publication()
         self.digest = self.make_index(self.revision)
         self.enterContext(patch.object(deploy, "fetch", self.fetch))
@@ -153,10 +156,14 @@ class DeploymentEvidence(unittest.TestCase):
             "sha": self.revision,
             "tree": {"sha": tree_sha},
         }
+        self.checkout_entries = [
+            {"type": "blob", "sha": "d" * 40},
+            {"type": "tree", "sha": "e" * 40},
+        ]
         self.checkout_tree = {
             "sha": tree_sha,
             "truncated": False,
-            "tree": [{"type": "blob", "sha": "d" * 40}, {"type": "tree", "sha": "e" * 40}],
+            "tree": self.checkout_entries,
         }
         self.github[f"/git/trees/{tree_sha}?recursive=1"] = self.checkout_tree
         self.github["/pulls/174"] = {
@@ -247,6 +254,7 @@ class DeploymentEvidence(unittest.TestCase):
 
     def fetch(self, url, headers=None, registry_blob=False):
         if url.startswith(deploy.REGISTRY):
+            assert headers is not None
             self.assertEqual(headers["Authorization"], "Bearer synthetic-public-token")
             relative = url.removeprefix(deploy.REGISTRY)
             self.assertEqual(registry_blob, relative.startswith("/blobs/"))
@@ -257,6 +265,7 @@ class DeploymentEvidence(unittest.TestCase):
         request = urllib.parse.urlsplit(url)
         self.assertEqual(request.hostname, "example.invalid")
         self.assertEqual(request.path, "/api/datasources/proxy/uid/monitor/api/v1/query")
+        assert headers is not None
         self.assertEqual(headers["Authorization"], "Bearer synthetic-read-token")
         self.assertNotIn("synthetic-read-token", url)
         return json.dumps(self.prometheus(request)).encode(), None
@@ -360,9 +369,9 @@ class DeploymentEvidence(unittest.TestCase):
         self.assertIn("signed Edge publisher's version rules are unverified", result["reason"])
 
     def test_current_edge_version_requires_complete_checkout_without_collision(self):
-        self.checkout_tree["tree"].append({"type": "blob", "sha": self.revision[:7] + "f" * 33})
+        self.checkout_entries.append({"type": "blob", "sha": self.revision[:7] + "f" * 33})
         self.assertIn("unique seven-character Edge version", self.run_command(2)["reason"])
-        self.checkout_tree["tree"].pop()
+        self.checkout_entries.pop()
         self.checkout_tree["truncated"] = True
         self.assertIn("complete Edge checkout", self.run_command(2)["reason"])
 
@@ -408,7 +417,7 @@ class DeploymentEvidence(unittest.TestCase):
         self.assertIn("exact deployment scope", self.run_command(2)["reason"])
 
     def test_historical_bootstrap_uses_only_its_own_observation(self):
-        self.branch["commit"]["sha"] = "b" * 40
+        self.branch_commit["sha"] = "b" * 40
         self.assertIn("no longer protected main", self.run_command(2)["reason"])
         self.use_runtime_version(deploy.BOOTSTRAP_TAG[1:])
         result = self.run_command(0, "landing")
@@ -437,9 +446,9 @@ class DeploymentEvidence(unittest.TestCase):
 class Transport(unittest.TestCase):
     def test_redirect_does_not_send_grafana_credential_elsewhere(self):
         url = "https://example.invalid/api/v1/query"
-        error = urllib.error.HTTPError(
-            url, 307, "Redirect", {"Location": "https://elsewhere.invalid"}, None
-        )
+        headers = Message()
+        headers["Location"] = "https://elsewhere.invalid"
+        error = urllib.error.HTTPError(url, 307, "Redirect", headers, None)
         with patch("urllib.request.build_opener") as build_opener:
             build_opener.return_value.open.side_effect = error
             with self.assertRaises(urllib.error.HTTPError):
@@ -449,7 +458,9 @@ class Transport(unittest.TestCase):
     def test_config_blob_redirect_does_not_forward_registry_credential(self):
         url = f"{deploy.REGISTRY}/blobs/sha256:synthetic"
         cdn = "https://pkg-containers.githubusercontent.com/synthetic"
-        error = urllib.error.HTTPError(url, 307, "Redirect", {"Location": cdn}, None)
+        headers = Message()
+        headers["Location"] = cdn
+        error = urllib.error.HTTPError(url, 307, "Redirect", headers, None)
         with patch("urllib.request.build_opener") as build_opener:
             opener = build_opener.return_value.open
             response = opener.return_value

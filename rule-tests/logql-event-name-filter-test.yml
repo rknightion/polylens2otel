@@ -1,0 +1,15 @@
+id: logql-event-name-filter
+valid:
+  - |
+    loki('{service_name="polylens2otel"} | event_name="polylens.cdr"')
+  - |
+    loki('{service_name="polylens2otel"} | event_name =~ "synthetic.*"')
+  - |
+    details = 'event_name="polylens.cdr"'
+invalid:
+  - |
+    loki('{event_name="polylens.cdr"}')
+  - |
+    loki('sum(rate({service_name="polylens2otel", event_name =~ "synthetic.*"} [5m]))')
+  - |
+    loki('{ event_name != "polylens.cdr", service_name="polylens2otel" }')

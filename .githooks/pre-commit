@@ -2,4 +2,6 @@
 set -euo pipefail
 just test
 just lint
+just _python-fmt-check
+just typecheck
 just secret-hygiene

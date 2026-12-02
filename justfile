@@ -53,24 +53,46 @@ cloud-bootstrap: setup
     go build -mod=readonly ./...
     go test -mod=readonly -race -c -o "$scratch/" ./...
 
-# Format Go source in place.
+# Format Go and Python source in place.
 [group('check')]
 fmt: setup
     golangci-lint fmt
+    uv run --locked ruff format grafana scripts
 
 # Verify formatting without modifying files.
 [group('check')]
 [no-exit-message]
-fmt-check: setup
+fmt-check: _go-fmt-check _python-fmt-check
+
+[no-exit-message]
+[private]
+_go-fmt-check: setup
     just --fmt --check
     golangci-lint fmt --diff
+
+[no-exit-message]
+[private]
+_python-fmt-check:
+    uv run --locked ruff format --check grafana scripts
 
 # Run static analysis.
 [group('check')]
 [no-exit-message]
-lint: setup
+lint: setup _python-lint
     go vet ./...
     golangci-lint run
+
+[no-exit-message]
+[private]
+_python-lint:
+    uv run --locked ruff check grafana scripts
+    uv run --locked ast-grep scan grafana
+
+# Type-check the Python helpers and tests.
+[group('check')]
+[no-exit-message]
+typecheck:
+    uv run --locked ty check grafana scripts
 
 # Scan dependencies for known vulnerabilities.
 [group('check')]
@@ -88,13 +110,14 @@ tidy-check:
 [no-exit-message]
 [private]
 _grafana-test:
-    cd grafana && python3 -m unittest discover -s tests -t . -q
+    uv run --locked --directory grafana python -m unittest discover -s tests -t . -q
 
 # Run the complete Go, task-surface, and Grafana test suites.
 [group('check')]
 test filter="": _grafana-test
     go test -race {{ if filter == "" { "./..." } else { "-run " + filter + " ./..." } }}
-    python3 -m unittest discover -s scripts -p 'test_*.py' -q
+    uv run --locked python -m unittest discover -s scripts -p 'test_*.py' -q
+    uv run --locked ast-grep test
 
 # Scan tracked files for secrets and sensitive local paths.
 [group('check')]
@@ -106,7 +129,7 @@ secret-hygiene:
 [group('check')]
 [no-exit-message]
 doc-commands:
-    python3 scripts/check_doc_commands.py
+    uv run --locked python scripts/check_doc_commands.py
 
 # Compile every package without producing a release binary.
 [no-exit-message]
@@ -124,12 +147,12 @@ _configdoc-check:
 [group('gen')]
 [no-exit-message]
 gen-check: _configdoc-check
-    cd grafana && python3 build_dashboard.py --check
-    cd grafana && python3 build_rules.py --check
+    uv run --locked --directory grafana python build_dashboard.py --check
+    uv run --locked --directory grafana python build_rules.py --check
 
 # Run the complete local pre-commit gate.
 [group('check')]
-check: fmt-check lint audit tidy-check gen-check test secret-hygiene doc-commands _compile-check
+check: fmt-check lint typecheck audit tidy-check gen-check test secret-hygiene doc-commands _compile-check
 
 # Verify publication and runtime health for an exact protected revision.
 [no-exit-message]
@@ -163,8 +186,8 @@ notices:
 [group('gen')]
 gen:
     go generate ./internal/configdoc
-    cd grafana && python3 build_dashboard.py
-    cd grafana && python3 build_rules.py
+    uv run --locked --directory grafana python build_dashboard.py
+    uv run --locked --directory grafana python build_rules.py
 
 # Regenerate the Helm chart README.
 [group('gen')]
