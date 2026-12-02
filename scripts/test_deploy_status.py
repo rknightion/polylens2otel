@@ -41,15 +41,24 @@ class DeploymentEvidence(unittest.TestCase):
         scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
         token = scratch / "token"
         token.write_text("synthetic-read-token\n")
-        self.config = {"origin": "https://example.invalid", "datasource_uid": "monitor",
-                       "job": "synthetic-exporter", "tenant_id": "synthetic-deployment", "token_file": str(token)}
+        self.config = {
+            "origin": "https://example.invalid",
+            "datasource_uid": "monitor",
+            "job": "synthetic-exporter",
+            "tenant_id": "synthetic-deployment",
+            "token_file": str(token),
+        }
         config_file = scratch / "config.json"
         config_file.write_text(json.dumps(self.config))
         self.enterContext(patch.dict(os.environ, {"PL2O_DEPLOY_VERIFY_CONFIG": str(config_file)}))
         self.github = {}
         self.registry = {}
-        self.labels = {"job": self.config["job"], "tenant_id": self.config["tenant_id"],
-                       "service_name": "polylens2otel", "service_version": self.revision[:7]}
+        self.labels = {
+            "job": self.config["job"],
+            "tenant_id": self.config["tenant_id"],
+            "service_name": "polylens2otel",
+            "service_version": self.revision[:7],
+        }
         self.metric_revision = self.revision
         self.availability = 1
         self.age = 4
@@ -63,51 +72,111 @@ class DeploymentEvidence(unittest.TestCase):
         self.digest = self.make_index(self.revision)
         self.enterContext(patch.object(deploy, "fetch", self.fetch))
         self.enterContext(patch.object(deploy.subprocess, "run", self.run_gh))
-        self.signature = self.enterContext(patch.object(deploy, "signature_matches", return_value=True))
+        self.signature = self.enterContext(
+            patch.object(deploy, "signature_matches", return_value=True)
+        )
         self.enterContext(patch.object(deploy, "BOOTSTRAP_DIGEST", self.digest))
 
     def item(self, **fields):
-        return {"status": "completed", "conclusion": "success", "completed_at": self.original, **fields}
+        return {
+            "status": "completed",
+            "conclusion": "success",
+            "completed_at": self.original,
+            **fields,
+        }
 
     def setup_publication(self):
         repo = {"full_name": deploy.REPO}
         arch_jobs = ("build (linux/amd64)", "build (linux/arm64)", "merge + sign + sbom")
         for file, event, job_names in (
             ("ci.yml", "push", ("ci-success",)),
-            ("release-please.yml", "push", tuple(f"edge (:main image) / image / {name}" for name in arch_jobs)),
-            ("auto-rc.yml", "workflow_run", ("rc / guard", "rc / tag + prerelease",
-                                            *(f"publish / image / {name}" for name in arch_jobs))),
+            (
+                "release-please.yml",
+                "push",
+                tuple(f"edge (:main image) / image / {name}" for name in arch_jobs),
+            ),
+            (
+                "auto-rc.yml",
+                "workflow_run",
+                (
+                    "rc / guard",
+                    "rc / tag + prerelease",
+                    *(f"publish / image / {name}" for name in arch_jobs),
+                ),
+            ),
         ):
             run_id = deploy.BOOTSTRAP_RUNS[file]
-            run = self.item(id=run_id, run_number=1, run_attempt=1, head_sha=self.revision, event=event,
-                            path=f".github/workflows/{file}", head_branch="main",
-                            repository=repo, head_repository=repo, check_suite_id=3)
-            jobs = [self.item(id=run_id + index, run_id=run_id, run_attempt=1, name=name, head_sha=self.revision)
-                    for index, name in enumerate(job_names)]
-            self.github[f"/actions/workflows/{file}/runs?event={event}&head_sha={self.revision}&per_page=100"] = {
-                "total_count": 1, "workflow_runs": [run]}
+            run = self.item(
+                id=run_id,
+                run_number=1,
+                run_attempt=1,
+                head_sha=self.revision,
+                event=event,
+                path=f".github/workflows/{file}",
+                head_branch="main",
+                repository=repo,
+                head_repository=repo,
+                check_suite_id=3,
+            )
+            jobs = [
+                self.item(
+                    id=run_id + index,
+                    run_id=run_id,
+                    run_attempt=1,
+                    name=name,
+                    head_sha=self.revision,
+                )
+                for index, name in enumerate(job_names)
+            ]
+            self.github[
+                f"/actions/workflows/{file}/runs?event={event}&head_sha={self.revision}&per_page=100"
+            ] = {"total_count": 1, "workflow_runs": [run]}
             self.github[f"/actions/runs/{run_id}/attempts/1"] = run
             self.github[f"/actions/runs/{run_id}/attempts/1/jobs?per_page=100"] = {
-                "total_count": len(jobs), "jobs": jobs}
-        self.check = self.item(id=deploy.BOOTSTRAP_RUNS["ci.yml"], app={"id": 15368}, name="ci-success",
-                               check_suite={"id": 3}, head_sha=self.revision)
+                "total_count": len(jobs),
+                "jobs": jobs,
+            }
+        self.check = self.item(
+            id=deploy.BOOTSTRAP_RUNS["ci.yml"],
+            app={"id": 15368},
+            name="ci-success",
+            check_suite={"id": 3},
+            head_sha=self.revision,
+        )
         self.github[f"/commits/{self.revision}/check-runs?filter=all&per_page=100"] = {
-            "total_count": 1, "check_runs": [self.check]}
+            "total_count": 1,
+            "check_runs": [self.check],
+        }
         content = f"  uses: {deploy.PUBLISHER}@25774fddcf21225cd249db33e61f1c3fa092da83\n".encode()
         self.github[f"/contents/.github/workflows/publish.yml?ref={self.revision}"] = {
-            "content": base64.b64encode(content).decode()}
+            "content": base64.b64encode(content).decode()
+        }
         tree_sha = "c" * 40
-        self.github[f"/git/commits/{self.revision}"] = {"sha": self.revision, "tree": {"sha": tree_sha}}
-        self.checkout_tree = {"sha": tree_sha, "truncated": False,
-                              "tree": [{"type": "blob", "sha": "d" * 40}, {"type": "tree", "sha": "e" * 40}]}
+        self.github[f"/git/commits/{self.revision}"] = {
+            "sha": self.revision,
+            "tree": {"sha": tree_sha},
+        }
+        self.checkout_tree = {
+            "sha": tree_sha,
+            "truncated": False,
+            "tree": [{"type": "blob", "sha": "d" * 40}, {"type": "tree", "sha": "e" * 40}],
+        }
         self.github[f"/git/trees/{tree_sha}?recursive=1"] = self.checkout_tree
         self.github["/pulls/174"] = {
-            "merged": True, "merge_commit_sha": self.revision, "merged_at": self.original,
-            "base": {"ref": "main", "repo": repo}}
+            "merged": True,
+            "merge_commit_sha": self.revision,
+            "merged_at": self.original,
+            "base": {"ref": "main", "repo": repo},
+        }
         self.github[f"/releases/tags/{deploy.BOOTSTRAP_TAG}"] = {
-            "prerelease": True, "draft": False, "tag_name": deploy.BOOTSTRAP_TAG, "published_at": self.original}
+            "prerelease": True,
+            "draft": False,
+            "tag_name": deploy.BOOTSTRAP_TAG,
+            "published_at": self.original,
+        }
         self.github[f"/git/ref/tags/{deploy.BOOTSTRAP_TAG}"] = {
-            "object": {"type": "commit", "sha": self.revision}}
+            "object": {"type": "commit", "sha": self.revision}
+        }
 
     def registry_object(self, kind, data):
         raw = json.dumps(data, sort_keys=True).encode()
@@ -118,14 +187,21 @@ class DeploymentEvidence(unittest.TestCase):
     def make_index(self, arm_revision):
         children = []
         for arch, revision in (("amd64", self.revision), ("arm64", arm_revision)):
-            config = self.registry_object("blobs", {
-                "architecture": arch, "os": "linux",
-                "config": {"Labels": {"org.opencontainers.image.revision": revision}}})
+            config = self.registry_object(
+                "blobs",
+                {
+                    "architecture": arch,
+                    "os": "linux",
+                    "config": {"Labels": {"org.opencontainers.image.revision": revision}},
+                },
+            )
             manifest = self.registry_object("manifests", {"config": {"digest": config}})
             children.append({"platform": {"architecture": arch, "os": "linux"}, "digest": manifest})
         digest = self.registry_object("manifests", {"manifests": children})
         self.registry["/manifests/main"] = self.registry[f"/manifests/{digest}"]
-        self.registry[f"/manifests/{deploy.BOOTSTRAP_TAG[1:]}"] = self.registry[f"/manifests/{digest}"]
+        self.registry[f"/manifests/{deploy.BOOTSTRAP_TAG[1:]}"] = self.registry[
+            f"/manifests/{digest}"
+        ]
         return digest
 
     def prometheus(self, request):
@@ -136,7 +212,11 @@ class DeploymentEvidence(unittest.TestCase):
         self.assertIn('service_name="polylens2otel"', query)
         self.assertIn('tenant_id="synthetic-deployment"', query)
         if "build_info" in query:
-            labels = {**self.labels, "commit": self.metric_revision, "version": self.labels["service_version"]}
+            labels = {
+                **self.labels,
+                "commit": self.metric_revision,
+                "version": self.labels["service_version"],
+            }
             value = when - self.age
         else:
             self.assertIn(f'service_version="{self.labels["service_version"]}"', query)
@@ -148,7 +228,11 @@ class DeploymentEvidence(unittest.TestCase):
                 value = self.availability
             else:
                 labels, value = {}, self.error_count
-        rows = [] if value is None else [{"metric": labels, "value": [when + self.evaluation_offset, str(value)]}]
+        rows = (
+            []
+            if value is None
+            else [{"metric": labels, "value": [when + self.evaluation_offset, str(value)]}]
+        )
         return {"status": "success", "data": {"resultType": "vector", "result": rows}}
 
     def run_gh(self, args, **kwargs):
@@ -187,16 +271,27 @@ class DeploymentEvidence(unittest.TestCase):
         self.stamp_labels["service_version"] = version
 
     def use_signed_prerelease(self):
-        self.signature.side_effect = lambda digest, sha, identity, event, cutoff=None: event == "workflow_run"
+        self.signature.side_effect = lambda digest, sha, identity, event, cutoff=None: (
+            event == "workflow_run"
+        )
         release = self.github[f"/releases/tags/{deploy.BOOTSTRAP_TAG}"]
         self.github["/releases?per_page=30"] = [{**release, "target_commitish": self.revision}]
         self.use_runtime_version(deploy.BOOTSTRAP_TAG[1:])
 
     def test_healthy_exact_protected_deployment(self):
         result = self.run_command(0)
-        self.assertEqual((result["state"], result["mode"], result["revision"], result["image_digest"],
-                          result["available_collectors"], result["build_age_seconds"], result["http_5xx_increase"]),
-                         ("verified", "current", self.revision, self.digest, 1, 4, None))
+        self.assertEqual(
+            (
+                result["state"],
+                result["mode"],
+                result["revision"],
+                result["image_digest"],
+                result["available_collectors"],
+                result["build_age_seconds"],
+                result["http_5xx_increase"],
+            ),
+            ("verified", "current", self.revision, self.digest, 1, 4, None),
+        )
         self.error_count = 0
         self.assertEqual(self.run_command(0)["http_5xx_increase"], 0)
 
@@ -211,7 +306,10 @@ class DeploymentEvidence(unittest.TestCase):
 
     def test_missing_selected_publisher(self):
         run_id = deploy.BOOTSTRAP_RUNS["release-please.yml"]
-        self.github[f"/actions/runs/{run_id}/attempts/1/jobs?per_page=100"] = {"total_count": 0, "jobs": []}
+        self.github[f"/actions/runs/{run_id}/attempts/1/jobs?per_page=100"] = {
+            "total_count": 0,
+            "jobs": [],
+        }
         self.assertIn("required workflow job is missing", self.run_command(2)["reason"])
 
     def test_wrong_ci_provenance_or_oci_arm_revision(self):
@@ -219,7 +317,10 @@ class DeploymentEvidence(unittest.TestCase):
         self.assertIn("Actions-owned ci-success is missing", self.run_command(2)["reason"])
         self.check["app"]["id"] = 15368
         self.make_index("b" * 40)
-        self.assertIn("platform image does not describe the expected source revision", self.run_command(2)["reason"])
+        self.assertIn(
+            "platform image does not describe the expected source revision",
+            self.run_command(2)["reason"],
+        )
 
     def test_wrong_deployed_revision_or_signature_is_unread(self):
         self.metric_revision = "b" * 40
@@ -263,7 +364,9 @@ class DeploymentEvidence(unittest.TestCase):
         self.assertIn("prerelease tag does not bind", self.run_command(2)["reason"])
         ref["sha"] = self.revision
         unrelated = self.registry_object("manifests", {"manifests": []})
-        self.registry[f"/manifests/{deploy.BOOTSTRAP_TAG[1:]}"] = self.registry[f"/manifests/{unrelated}"]
+        self.registry[f"/manifests/{deploy.BOOTSTRAP_TAG[1:]}"] = self.registry[
+            f"/manifests/{unrelated}"
+        ]
         self.assertIn("prerelease tag does not bind", self.run_command(2)["reason"])
 
     def test_current_prerelease_requires_one_published_release_receipt(self):
@@ -305,7 +408,9 @@ class DeploymentEvidence(unittest.TestCase):
         run_id = deploy.BOOTSTRAP_RUNS["auto-rc.yml"]
         run = self.github[f"/actions/runs/{run_id}/attempts/1"]
         run["completed_at"] = "2026-11-18T16:02:00Z"
-        self.assertIn("completed after the historical observation", self.run_command(2, "landing")["reason"])
+        self.assertIn(
+            "completed after the historical observation", self.run_command(2, "landing")["reason"]
+        )
         run["completed_at"] = self.original
         self.github[f"/git/ref/tags/{deploy.BOOTSTRAP_TAG}"]["object"]["sha"] = "b" * 40
         self.assertIn("historical tag no longer binds", self.run_command(2, "landing")["reason"])
@@ -314,7 +419,9 @@ class DeploymentEvidence(unittest.TestCase):
 class Transport(unittest.TestCase):
     def test_redirect_does_not_send_grafana_credential_elsewhere(self):
         url = "https://example.invalid/api/v1/query"
-        error = urllib.error.HTTPError(url, 307, "Redirect", {"Location": "https://elsewhere.invalid"}, None)
+        error = urllib.error.HTTPError(
+            url, 307, "Redirect", {"Location": "https://elsewhere.invalid"}, None
+        )
         with patch("urllib.request.build_opener") as build_opener:
             build_opener.return_value.open.side_effect = error
             with self.assertRaises(urllib.error.HTTPError):
@@ -343,7 +450,9 @@ class ImageSignature(unittest.TestCase):
         if name is not None:
             subject["name"] = name
         payload = {"predicateType": predicate, "subject": [subject]}
-        bundle = {"dsseEnvelope": {"payload": base64.b64encode(json.dumps(payload).encode()).decode()}}
+        bundle = {
+            "dsseEnvelope": {"payload": base64.b64encode(json.dumps(payload).encode()).decode()}
+        }
         return json.dumps(bundle).encode()
 
     def signature_matches(self, bundle, expected, verifier_result=0):
@@ -352,8 +461,12 @@ class ImageSignature(unittest.TestCase):
                 self.assertEqual(args[-1], f"{deploy.IMAGE}@{deploy.BOOTSTRAP_DIGEST}")
                 return subprocess.CompletedProcess(args, 0, stdout=bundle)
             if args[1] == "verify":
-                image_response = [{"critical": {"image": {"docker-manifest-digest": deploy.BOOTSTRAP_DIGEST}}}]
-                return subprocess.CompletedProcess(args, 0, stdout=json.dumps(image_response).encode())
+                image_response = [
+                    {"critical": {"image": {"docker-manifest-digest": deploy.BOOTSTRAP_DIGEST}}}
+                ]
+                return subprocess.CompletedProcess(
+                    args, 0, stdout=json.dumps(image_response).encode()
+                )
             self.assertEqual(args[1], "verify-blob-attestation")
             self.assertIn(deploy.SIGNATURE_TYPE, args)
             self.assertIn(deploy.BOOTSTRAP_DIGEST[7:], args)
@@ -362,8 +475,12 @@ class ImageSignature(unittest.TestCase):
             return subprocess.CompletedProcess(args, verifier_result, stdout=b"")
 
         with patch.object(deploy.subprocess, "run", side_effect=run) as calls:
-            self.assertEqual(deploy.signature_matches(deploy.BOOTSTRAP_DIGEST, deploy.BOOTSTRAP_SHA,
-                                                      "synthetic-identity", "push"), expected)
+            self.assertEqual(
+                deploy.signature_matches(
+                    deploy.BOOTSTRAP_DIGEST, deploy.BOOTSTRAP_SHA, "synthetic-identity", "push"
+                ),
+                expected,
+            )
         return calls
 
     def test_provenance_for_the_digest_is_not_an_image_signature(self):
