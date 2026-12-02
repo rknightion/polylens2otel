@@ -19,7 +19,12 @@ import urllib.request
 REPO = "rknightion/polylens2otel"
 IMAGE = f"ghcr.io/{REPO}"
 PUBLISHER = "rknightion/.github/.github/workflows/container-publish.yml"
-EDGE_PUBLISHER_PIN = "25774fddcf21225cd249db33e61f1c3fa092da83"
+# Both reviewed pins compute Edge VERSION from a depth-one checkout. Poly Lens
+# does not pass checkout-ref, so v1.41.2 still uses the event ref for Edge.
+EDGE_PUBLISHER_IDENTITIES = (
+    f"https://github.com/{PUBLISHER}@25774fddcf21225cd249db33e61f1c3fa092da83",  # v1.25.24
+    f"https://github.com/{PUBLISHER}@434216718d14945dbc6786a4043160d6eaa237e9",  # v1.41.2
+)
 ISSUER = "https://token.actions.githubusercontent.com"
 SIGNATURE_TYPE = "https://sigstore.dev/cosign/sign/v1"
 REGISTRY = f"https://ghcr.io/v2/{REPO}"
@@ -246,7 +251,7 @@ def signer_identity(sha):
 
 def edge_version(sha, identity):
     require(
-        identity == f"https://github.com/{PUBLISHER}@{EDGE_PUBLISHER_PIN}",
+        identity in EDGE_PUBLISHER_IDENTITIES,
         "the signed Edge publisher's version rules are unverified",
     )
     commit = github(f"/git/commits/{sha}")
