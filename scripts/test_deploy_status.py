@@ -93,9 +93,7 @@ class DeploymentEvidence(unittest.TestCase):
                                check_suite={"id": 3}, head_sha=self.revision)
         self.github[f"/commits/{self.revision}/check-runs?filter=all&per_page=100"] = {
             "total_count": 1, "check_runs": [self.check]}
-        content = f"  uses: {deploy.PUBLISHER}@25774fddcf21225cd249db33e61f1c3fa092da83\n".encode()
-        self.github[f"/contents/.github/workflows/publish.yml?ref={self.revision}"] = {
-            "content": base64.b64encode(content).decode()}
+        self.set_publisher_pin("25774fddcf21225cd249db33e61f1c3fa092da83")
         tree_sha = "c" * 40
         self.github[f"/git/commits/{self.revision}"] = {"sha": self.revision, "tree": {"sha": tree_sha}}
         self.checkout_tree = {"sha": tree_sha, "truncated": False,
@@ -108,6 +106,12 @@ class DeploymentEvidence(unittest.TestCase):
             "prerelease": True, "draft": False, "tag_name": deploy.BOOTSTRAP_TAG, "published_at": self.original}
         self.github[f"/git/ref/tags/{deploy.BOOTSTRAP_TAG}"] = {
             "object": {"type": "commit", "sha": self.revision}}
+
+    def set_publisher_pin(self, pin):
+        content = f"  uses: {deploy.PUBLISHER}@{pin}\n".encode()
+        self.github[f"/contents/.github/workflows/publish.yml?ref={self.revision}"] = {
+            "content": base64.b64encode(content).decode(),
+        }
 
     def registry_object(self, kind, data):
         raw = json.dumps(data, sort_keys=True).encode()
@@ -239,6 +243,21 @@ class DeploymentEvidence(unittest.TestCase):
         result = self.run_command(0)
         self.assertEqual(result["runtime_version"], self.revision[:7])
         self.assertEqual(result["image_digest_source"], "registry")
+
+    def test_current_edge_with_reviewed_publisher_pin(self):
+        pin = "434216718d14945dbc6786a4043160d6eaa237e9"
+        self.set_publisher_pin(pin)
+        result = self.run_command(0)
+        self.assertEqual(result["runtime_version"], self.revision[:7])
+        self.signature.assert_called_once_with(
+            self.digest, self.revision, f"https://github.com/{deploy.PUBLISHER}@{pin}", "push"
+        )
+
+    def test_current_edge_with_unknown_publisher_pin_is_unread(self):
+        self.set_publisher_pin("434216718d14945dbc6786a4043160d6eaa237e0")
+        result = self.run_command(2)
+        self.assertEqual(result["state"], "unread")
+        self.assertIn("signed Edge publisher's version rules are unverified", result["reason"])
 
     def test_current_edge_version_requires_complete_checkout_without_collision(self):
         self.checkout_tree["tree"].append({"type": "blob", "sha": self.revision[:7] + "f" * 33})
