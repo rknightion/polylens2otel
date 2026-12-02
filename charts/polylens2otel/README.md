@@ -12,7 +12,7 @@ Export Poly Lens and supported Poly phone telemetry as OpenTelemetry metrics and
 
 ## Maintainers
 
-| Name | Email | Url |
+| Name | Email | URL |
 | ---- | ------ | --- |
 | rknightion |  |  |
 
