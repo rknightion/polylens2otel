@@ -28,7 +28,7 @@ export PL2O_OTLP__GRAFANA_CLOUD__TOKEN='<token>'
 bin/polylens2otel -config config.yaml
 ```
 
-Keep the state directory writable by the process. Startup fails if it cannot persist checkpoints.
+Keep the state directory writable by the process. Startup fails if it cannot persist checkpoints. The loopback `/healthz` endpoint defaults to `127.0.0.1:9464`; the container `HEALTHCHECK` and `-healthcheck` flag probe it locally.
 
 ## Container
 

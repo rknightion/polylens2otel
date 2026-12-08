@@ -86,6 +86,7 @@ var comments = map[string]string{
 	"profiling.pyroscope.basic_auth_user":     "Pyroscope basic-auth username.",
 	"profiling.pyroscope.basic_auth_password": "Pyroscope basic-auth password; supply only through the environment.",
 	"state.dir":                               "Directory for durable collector state; required and must be writable by the exporter.",
+	"health.listen":                           "Loopback host:port for the HTTP /healthz endpoint.",
 	"cardinality.max_devices":                 "Maximum devices represented by the exporter; must be positive.",
 }
 

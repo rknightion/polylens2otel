@@ -105,6 +105,9 @@ profiling:
 state:
   # Directory for durable collector state; required and must be writable by the exporter.
   dir: "/var/lib/polylens2otel"
+health:
+  # Loopback host:port for the HTTP /healthz endpoint.
+  listen: "127.0.0.1:9464"
 cardinality:
   # Maximum devices represented by the exporter; must be positive.
   max_devices: 500

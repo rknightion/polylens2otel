@@ -23,6 +23,7 @@ import (
 	"github.com/rknightion/polylens2otel/internal/collector"
 	phonecollector "github.com/rknightion/polylens2otel/internal/collectors/phone"
 	"github.com/rknightion/polylens2otel/internal/config"
+	"github.com/rknightion/polylens2otel/internal/health"
 	"github.com/rknightion/polylens2otel/internal/lensclient"
 	"github.com/rknightion/polylens2otel/internal/lensstream"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
@@ -43,7 +44,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags.SetOutput(stderr)
 	configPath := flags.String("config", "", "path to YAML configuration")
 	showVersion := flags.Bool("version", false, "print version and exit")
+	healthcheck := flags.Bool("healthcheck", false, "probe /healthz and exit")
 	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if *showVersion && *healthcheck {
+		fmt.Fprintln(stderr, "cannot combine -version and -healthcheck")
 		return 2
 	}
 	if *showVersion {
@@ -55,6 +61,15 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintf(stderr, "load configuration: %v\n", err)
 		return 1
+	}
+	if *healthcheck {
+		probeCtx, probeCancel := context.WithTimeout(ctx, 3*time.Second)
+		defer probeCancel()
+		if err := health.ProbeListen(probeCtx, cfg.Health.Listen); err != nil {
+			fmt.Fprintf(stderr, "healthcheck: %v\n", err)
+			return 1
+		}
+		return 0
 	}
 	if err := cfg.Validate(); err != nil {
 		fmt.Fprintf(stderr, "validate configuration: %v\n", err)
@@ -159,10 +174,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
+	healthListener, err := health.Listen(&runtimeCfg)
+	if err != nil {
+		logger.Error("listen health endpoint", "error", err)
+		return 1
+	}
+
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var wg sync.WaitGroup
-	errCh := make(chan error, 2)
+	errCh := make(chan error, 3)
 	start := func(name string, fn func() error) {
 		wg.Add(1)
 		go func() {
@@ -175,6 +196,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			}
 		}()
 	}
+	start("health server", func() error { return health.ServeListener(runCtx, healthListener, &runtimeCfg) })
 	start("collector scheduler", func() error { return collector.NewScheduler(runtimeEmitter).Run(runCtx, registry) })
 	if lens != nil && runtimeCfg.Lens.Stream.Enabled && len(devices) > 0 {
 		ids := make([]string, 0, len(devices))
@@ -189,7 +211,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		start("Lens device stream", func() error { return stream.Run(runCtx) })
 	}
 
-	logger.Info("polylens2otel started", "version", version.Version, "tenants", len(tenantIDs), "devices", len(devices), "collectors", len(registry.Entries()))
+	logger.Info("polylens2otel started", "version", version.Version, "tenants", len(tenantIDs), "devices", len(devices), "collectors", len(registry.Entries()), "health_listen", healthListener.Addr().String())
 	exitCode := 0
 	select {
 	case <-ctx.Done():

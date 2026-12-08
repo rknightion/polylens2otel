@@ -23,3 +23,7 @@ Use `{service_name="polylens2otel"} | event_name="polylens.cdr"`. CDR metadata i
 ## No WebSocket messages
 
 `deviceStream` is edge-triggered. It sends no snapshot and no keepalive data. A quiet stream is normal; polling remains the source of truth.
+
+## Container is unhealthy
+
+The health listener is loopback-only (`health.listen`, default `127.0.0.1:9464`). Run `polylens2otel -healthcheck` inside the container, or confirm that the configuration file is readable and the state directory is writable by UID 65532 and required OTLP and environment credentials are present.

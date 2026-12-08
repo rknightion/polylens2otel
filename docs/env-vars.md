@@ -17,6 +17,7 @@ Configuration precedence is defaults, YAML, then `PL2O_` environment variables. 
 | `collectors.phone_network_info` | `duration` | `5m0s` | `PL2O_COLLECTORS__PHONE_NETWORK_INFO` | No | Optional | Polling interval for phone network information. |
 | `collectors.phone_status` | `duration` | `1m0s` | `PL2O_COLLECTORS__PHONE_STATUS` | No | Optional | Polling interval for phone status. |
 | `collectors.selfobs_internal` | `duration` | `1m0s` | `PL2O_COLLECTORS__SELFOBS_INTERNAL` | No | Optional | Emission interval for exporter self-observability. |
+| `health.listen` | `string` | `127.0.0.1:9464` | `PL2O_HEALTH__LISTEN` | No | Optional | Loopback host:port for the HTTP /healthz endpoint. |
 | `lens.client_id` | `string` | `` | `PL2O_LENS__CLIENT_ID` | No | Required together for Lens collection | OAuth client identifier; omit with lens.client_secret for static phone-only collection. |
 | `lens.client_secret` | `string` | `` | `PL2O_LENS__CLIENT_SECRET` | Yes (environment only) | Required together for Lens collection | OAuth client secret; supply only through the environment, or omit with lens.client_id for static phone-only collection. |
 | `lens.graphql_url` | `string` | `https://api.silica-prod01.io.lens.poly.com/graphql` | `PL2O_LENS__GRAPHQL_URL` | No | Optional | Poly Lens GraphQL endpoint. |

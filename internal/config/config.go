@@ -2,7 +2,9 @@ package config
 
 import (
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"net"
 	"os"
 	"strings"
 	"time"
@@ -28,6 +30,7 @@ type Config struct {
 	OTLP        OTLPConfig        `yaml:"otlp"`
 	Profiling   ProfilingConfig   `yaml:"profiling"`
 	State       StateConfig       `yaml:"state"`
+	Health      HealthConfig      `yaml:"health"`
 	Cardinality CardinalityConfig `yaml:"cardinality"`
 }
 
@@ -123,6 +126,10 @@ type StateConfig struct {
 	Dir string `yaml:"dir"`
 }
 
+type HealthConfig struct {
+	Listen string `yaml:"listen"`
+}
+
 type CardinalityConfig struct {
 	MaxDevices int `yaml:"max_devices"`
 }
@@ -155,6 +162,7 @@ func Default() Config {
 		OTLP:        OTLPConfig{Protocol: "http", ExportInterval: 15 * time.Second},
 		Profiling:   ProfilingConfig{Pyroscope: PyroscopeConfig{Application: "polylens2otel"}},
 		State:       StateConfig{Dir: "/var/lib/polylens2otel"},
+		Health:      HealthConfig{Listen: "127.0.0.1:9464"},
 		Cardinality: CardinalityConfig{MaxDevices: 500},
 	}
 }
@@ -260,6 +268,9 @@ func (c Config) Validate() error {
 	if c.State.Dir == "" {
 		return fmt.Errorf("state.dir is required")
 	}
+	if err := ValidateLoopbackListen(c.Health.Listen); err != nil {
+		return err
+	}
 	if c.OTLP.Protocol != "http" && c.OTLP.Protocol != "grpc" {
 		return fmt.Errorf("otlp.protocol must be http or grpc")
 	}
@@ -275,4 +286,23 @@ func isStaticPhoneMAC(value string) bool {
 	}
 	decoded, err := hex.DecodeString(value)
 	return err == nil && len(decoded) == 6
+}
+
+// ValidateLoopbackListen verifies that listen is a valid loopback host:port address.
+func ValidateLoopbackListen(listen string) error {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return fmt.Errorf("health.listen must be a loopback host:port: %w", err)
+	}
+	if port == "" {
+		return errors.New("health.listen must specify a port")
+	}
+	if host == "localhost" {
+		return nil
+	}
+	ip := net.ParseIP(host)
+	if ip == nil || !ip.IsLoopback() {
+		return fmt.Errorf("health.listen must bind loopback (got %q)", listen)
+	}
+	return nil
 }

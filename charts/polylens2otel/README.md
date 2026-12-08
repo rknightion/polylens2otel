@@ -39,8 +39,8 @@ helm install polylens oci://ghcr.io/rknightion/charts/polylens2otel \
 
 The chart mounts non-secret configuration at
 `/etc/polylens2otel/config.yaml` and persists file-backed state under
-`/var/lib/polylens2otel`. The process is OTLP-push-only and exposes no HTTP
-health endpoint, so the Deployment intentionally has no fabricated probes.
+`/var/lib/polylens2otel`. The readiness and liveness probes invoke the
+binary's `-healthcheck` flag against its loopback `/healthz` endpoint.
 
 ## Values
 
@@ -56,6 +56,7 @@ health endpoint, so the Deployment intentionally has no fabricated probes.
 | config.collectors.phone_lines | string | `"1m"` |  |
 | config.collectors.phone_status | string | `"1m"` |  |
 | config.collectors.selfobs_internal | string | `"1m"` |  |
+| config.health.listen | string | `"127.0.0.1:9464"` |  |
 | config.lens.graphql_url | string | `"https://api.silica-prod01.io.lens.poly.com/graphql"` |  |
 | config.lens.page_size | int | `10` |  |
 | config.lens.request_timeout | string | `"30s"` |  |
