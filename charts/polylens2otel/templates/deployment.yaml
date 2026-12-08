@@ -50,6 +50,11 @@ spec:
           {{- end }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
+          startupProbe:
+            exec:
+              command: ["/usr/local/bin/polylens2otel", "-config", "/etc/polylens2otel/config.yaml", "-healthcheck"]
+            periodSeconds: 10
+            failureThreshold: 30
           readinessProbe:
             exec:
               command: ["/usr/local/bin/polylens2otel", "-config", "/etc/polylens2otel/config.yaml", "-healthcheck"]

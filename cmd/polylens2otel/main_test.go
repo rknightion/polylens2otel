@@ -183,6 +183,86 @@ func TestRuntimeHealthEndpointAndProbeLifecycle(t *testing.T) {
 	}
 }
 
+type blockingPhoneAPI struct {
+	staticPhoneAPI
+	once    sync.Once
+	started chan struct{}
+	release chan struct{}
+}
+
+func (b *blockingPhoneAPI) Probe(ctx context.Context) (phoneclient.State, error) {
+	b.once.Do(func() { close(b.started) })
+	select {
+	case <-b.release:
+		return phoneclient.StateOK, nil
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+}
+
+func TestRuntimeHealthEndpointRespondsDuringPhoneTargetResolution(t *testing.T) {
+	otlpSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer otlpSrv.Close()
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	healthAddr := ln.Addr().String()
+	_ = ln.Close()
+
+	t.Setenv("PL2O_OTLP__ENDPOINT", otlpSrv.URL)
+	t.Setenv("PL2O_OTLP__INSECURE", "true")
+	t.Setenv("PL2O_PHONE__ENABLED", "true")
+	t.Setenv("PL2O_PHONE__AUTH__PASSWORD", "test-phone-password")
+	t.Setenv("PL2O_PHONE__TARGETS__482567000001", "phone.example")
+	t.Setenv("PL2O_STATE__DIR", t.TempDir())
+	t.Setenv("PL2O_HEALTH__LISTEN", healthAddr)
+
+	probeStarted := make(chan struct{})
+	releaseProbe := make(chan struct{})
+	api := &blockingPhoneAPI{started: probeStarted, release: releaseProbe}
+
+	runCtx, cancelRun := context.WithCancel(context.Background())
+	defer cancelRun()
+	defer func() {
+		select {
+		case <-releaseProbe:
+		default:
+			close(releaseProbe)
+		}
+	}()
+
+	var runStdout, runStderr syncBuffer
+	exitCh := make(chan int, 1)
+	go func() {
+		exitCh <- runWithPhoneFactory(runCtx, nil, &runStdout, &runStderr, func(phoneclient.Config) (phonetarget.API, error) {
+			return api, nil
+		})
+	}()
+
+	select {
+	case <-probeStarted:
+	case code := <-exitCh:
+		t.Fatalf("runtime exited before phone probe started (code=%d stderr=%s)", code, runStderr.String())
+	case <-time.After(5 * time.Second):
+		t.Fatalf("timed out waiting for phone target resolution to start (stderr=%s)", runStderr.String())
+	}
+
+	var probeOut, probeErr bytes.Buffer
+	if code := run(context.Background(), []string{"-healthcheck"}, &probeOut, &probeErr); code != 0 {
+		t.Fatalf("-healthcheck during phone target resolution exited %d, want 0 (stderr=%s)", code, probeErr.String())
+	}
+
+	close(releaseProbe)
+	cancelRun()
+	if code := <-exitCh; code != 0 {
+		t.Fatalf("runtime exit code = %d, stderr=%s", code, runStderr.String())
+	}
+}
+
 func TestEnsureStateDirCreatesAndProbesDirectory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state")
 	if err := ensureStateDir(path); err != nil {

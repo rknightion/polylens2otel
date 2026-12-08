@@ -40,6 +40,10 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	return runWithPhoneFactory(ctx, args, stdout, stderr, nil)
+}
+
+func runWithPhoneFactory(ctx context.Context, args []string, stdout, stderr io.Writer, newPhoneClient func(phoneclient.Config) (phonetarget.API, error)) int {
 	flags := flag.NewFlagSet("polylens2otel", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	configPath := flags.String("config", "", "path to YAML configuration")
@@ -114,6 +118,34 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}()
 	}
 
+	healthListener, err := health.Listen(cfg)
+	if err != nil {
+		logger.Error("listen health endpoint", "error", err)
+		return 1
+	}
+
+	runCtx, cancel := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	errCh := make(chan error, 3)
+	start := func(name string, fn func() error) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := fn(); err != nil && runCtx.Err() == nil {
+				select {
+				case errCh <- fmt.Errorf("%s: %w", name, err):
+				default:
+				}
+				cancel()
+			}
+		}()
+	}
+	defer func() {
+		cancel()
+		wg.Wait()
+	}()
+	start("health server", func() error { return health.ServeListener(runCtx, healthListener, cfg) })
+
 	var lens *lensclient.Client
 	var lensQuery phonetarget.LensQuery
 	var tenantIDs []string
@@ -133,8 +165,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		lensQuery = lens
-		tenantIDs, devices, err = discoverDevices(ctx, lens, cfg.Lens.Tenants)
+		tenantIDs, devices, err = discoverDevices(runCtx, lens, cfg.Lens.Tenants)
 		if err != nil {
+			if ctx.Err() != nil {
+				return 0
+			}
 			logger.Error("discover Lens devices", "error", err)
 			return 1
 		}
@@ -148,8 +183,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	runtimeEmitter.SetTenants(tenantIDs)
 	runtimeCfg := *cfg
 	runtimeCfg.Lens.Tenants = tenantIDs
-	phoneTargets, err := resolvePhoneTargets(ctx, &runtimeCfg, lensQuery, runtimeEmitter, devices)
+	phoneTargets, err := resolvePhoneTargetsWithFactory(runCtx, &runtimeCfg, lensQuery, runtimeEmitter, devices, newPhoneClient)
 	if err != nil {
+		if ctx.Err() != nil {
+			return 0
+		}
 		logger.Error("resolve phone targets", "error", err)
 		return 1
 	}
@@ -165,38 +203,18 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		Services: services,
 	}
 	registerAll(deps)
-	if err := runtimeEmitter.LogEvent(ctx, semconv.EventExporterStartup, "polylens2otel started", time.Now(),
+	if err := runtimeEmitter.LogEvent(runCtx, semconv.EventExporterStartup, "polylens2otel started", time.Now(),
 		telemetry.Attr{Key: semconv.AttrVersion, Value: version.Version},
 		telemetry.Attr{Key: semconv.AttrCommit, Value: version.Commit},
 		telemetry.Attr{Key: semconv.AttrBuildDate, Value: version.BuildDate},
 	); err != nil {
+		if ctx.Err() != nil {
+			return 0
+		}
 		logger.Error("emit startup event", "error", err)
 		return 1
 	}
 
-	healthListener, err := health.Listen(&runtimeCfg)
-	if err != nil {
-		logger.Error("listen health endpoint", "error", err)
-		return 1
-	}
-
-	runCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	var wg sync.WaitGroup
-	errCh := make(chan error, 3)
-	start := func(name string, fn func() error) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if err := fn(); err != nil && runCtx.Err() == nil {
-				select {
-				case errCh <- fmt.Errorf("%s: %w", name, err):
-				default:
-				}
-			}
-		}()
-	}
-	start("health server", func() error { return health.ServeListener(runCtx, healthListener, &runtimeCfg) })
 	start("collector scheduler", func() error { return collector.NewScheduler(runtimeEmitter).Run(runCtx, registry) })
 	if lens != nil && runtimeCfg.Lens.Stream.Enabled && len(devices) > 0 {
 		ids := make([]string, 0, len(devices))
@@ -219,8 +237,6 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		logger.Error("runtime stopped", "error", err)
 		exitCode = 1
 	}
-	cancel()
-	wg.Wait()
 	return exitCode
 }
 
@@ -270,10 +286,6 @@ func discoverDevices(ctx context.Context, lens *lensclient.Client, configured []
 		devices = append(devices, found...)
 	}
 	return tenantIDs, devices, nil
-}
-
-func resolvePhoneTargets(ctx context.Context, cfg *config.Config, lens phonetarget.LensQuery, emitter telemetry.Emitter, devices []lensclient.Device) ([]phonecollector.Target, error) {
-	return resolvePhoneTargetsWithFactory(ctx, cfg, lens, emitter, devices, nil)
 }
 
 func resolvePhoneTargetsWithFactory(ctx context.Context, cfg *config.Config, lens phonetarget.LensQuery, emitter telemetry.Emitter, devices []lensclient.Device, newClient func(phoneclient.Config) (phonetarget.API, error)) ([]phonecollector.Target, error) {

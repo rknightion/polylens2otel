@@ -14,6 +14,12 @@ services:
     labels:
       com.centurylinklabs.watchtower.scope: fastlane
     command: ["-config", "/etc/polylens2otel/config.yaml"]
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/polylens2otel", "-config", "/etc/polylens2otel/config.yaml", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
     environment:
       PL2O_LENS__CLIENT_ID: ${PL2O_LENS__CLIENT_ID:-}
       PL2O_LENS__CLIENT_SECRET: ${PL2O_LENS__CLIENT_SECRET:-}
