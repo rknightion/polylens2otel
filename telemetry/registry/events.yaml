@@ -1,0 +1,69 @@
+groups:
+  - id: event.polylens.cdr
+    type: event
+    name: polylens.cdr
+    stability: development
+    brief: "Poly Lens call-detail record emitted as an OTLP log event."
+    attributes:
+      - ref: event.name
+        requirement_level: required
+      - ref: tenant.id
+        requirement_level: required
+      - ref: device.id
+        requirement_level: recommended
+      - ref: device.mac
+        requirement_level: recommended
+      - ref: device.model
+        requirement_level: recommended
+      - ref: net.host.ip
+        requirement_level: recommended
+      - ref: direction
+        requirement_level: recommended
+      - ref: duration_seconds
+        requirement_level: recommended
+  - id: event.polyphone.call_record
+    type: event
+    name: polyphone.call_record
+    stability: development
+    brief: "Poly phone call-log record emitted as an OTLP log event."
+    attributes:
+      - ref: event.name
+        requirement_level: required
+      - ref: tenant.id
+        requirement_level: recommended
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+      - ref: direction
+        requirement_level: required
+      - ref: remote_party
+        requirement_level: required
+      - ref: line
+        requirement_level: required
+      - ref: duration_seconds
+        requirement_level: required
+      - ref: disposition
+        requirement_level: required
+      - ref: started_at
+        requirement_level: required
+  - id: event.polylens2otel.startup
+    type: event
+    name: polylens2otel.startup
+    stability: development
+    brief: "Exporter process startup log event."
+    attributes:
+      - ref: event.name
+        requirement_level: required
+      - ref: version
+        requirement_level: required
+      - ref: commit
+        requirement_level: required
+      - ref: build.date
+        requirement_level: required

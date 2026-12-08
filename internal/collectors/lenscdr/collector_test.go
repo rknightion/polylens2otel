@@ -10,7 +10,7 @@ import (
 
 	"github.com/rknightion/polylens2otel/internal/collector"
 	"github.com/rknightion/polylens2otel/internal/config"
-	"github.com/rknightion/polylens2otel/internal/semconv"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetrytest"
 )
 
@@ -28,16 +28,16 @@ func TestCollectParsesFixtureComputesDurationAndDeduplicates(t *testing.T) {
 	if len(logs) != 2 {
 		t.Fatalf("emitted logs = %d, want 2 after page dedupe", len(logs))
 	}
-	if logs[0].Event != semconv.EventLensCDR {
-		t.Errorf("event = %q, want %q", logs[0].Event, semconv.EventLensCDR)
+	if logs[0].Event != semconv.PolylensCDREvent {
+		t.Errorf("event = %q, want %q", logs[0].Event, semconv.PolylensCDREvent)
 	}
-	if got := logs[0].Attrs[semconv.AttrDurationSeconds]; got != "9" {
+	if got := logs[0].Attrs[string(semconv.DurationSecondsKey)]; got != "9" {
 		t.Errorf("duration_seconds = %q, want 9", got)
 	}
-	if got := logs[1].Attrs[semconv.AttrDurationSeconds]; got != "16" {
+	if got := logs[1].Attrs[string(semconv.DurationSecondsKey)]; got != "16" {
 		t.Errorf("duration_seconds = %q, want 16", got)
 	}
-	if got := logs[0].Attrs[semconv.AttrDeviceID]; got != "482567139733" {
+	if got := logs[0].Attrs[string(semconv.DeviceIDKey)]; got != "482567139733" {
 		t.Errorf("device.id = %q, want fixture device ID", got)
 	}
 }

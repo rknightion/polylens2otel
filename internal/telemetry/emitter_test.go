@@ -10,7 +10,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	tracenoop "go.opentelemetry.io/otel/trace/noop"
 
-	"github.com/rknightion/polylens2otel/internal/semconv"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
 func TestEmitterAddressChangeKeepsOneDeviceMetricSeries(t *testing.T) {
@@ -38,19 +38,19 @@ func TestEmitterAddressChangeKeepsOneDeviceMetricSeries(t *testing.T) {
 		t.Fatalf("device metric series = %d; want 1 after address change", len(points))
 	}
 	for key, want := range map[string]string{
-		semconv.AttrDeviceID:    "device-1",
-		semconv.AttrDeviceName:  "deskie",
-		semconv.AttrDeviceMAC:   "00:11:22:33:44:55",
-		semconv.AttrDeviceModel: "Edge E350",
-		semconv.AttrSiteName:    "HQ",
+		string(semconv.DeviceIDKey):    "device-1",
+		string(semconv.DeviceNameKey):  "deskie",
+		string(semconv.DeviceMACKey):   "00:11:22:33:44:55",
+		string(semconv.DeviceModelKey): "Edge E350",
+		string(semconv.SiteNameKey):    "HQ",
 	} {
 		value, ok := points[0].Attributes.Value(attribute.Key(key))
 		if !ok || value.AsString() != want {
 			t.Fatalf("device metric %q = %q, present=%t; want %q", key, value.AsString(), ok, want)
 		}
 	}
-	if points[0].Attributes.HasValue(attribute.Key(semconv.AttrNetHostIP)) {
-		t.Fatalf("device metric retained mutable %q attribute", semconv.AttrNetHostIP)
+	if points[0].Attributes.HasValue(semconv.NetHostIPKey) {
+		t.Fatalf("device metric retained mutable %q attribute", semconv.NetHostIPKey)
 	}
 }
 

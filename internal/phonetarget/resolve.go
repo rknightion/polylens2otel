@@ -10,8 +10,8 @@ import (
 
 	"github.com/rknightion/polylens2otel/internal/lensclient"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
 // API is the phone-client surface consumed by the phone collectors.
@@ -131,7 +131,7 @@ func (r *Resolver) emitUnexpected(ctx context.Context, deviceID string) error {
 	if r.emitter == nil {
 		return nil
 	}
-	if err := r.emitter.Gauge(ctx, semconv.MetricAPIUnexpected, 1, telemetry.Attr{Key: semconv.AttrDeviceID, Value: deviceID}); err != nil {
+	if err := r.emitter.Gauge(ctx, semconv.APIUnexpectedName, 1, telemetry.Attr{Key: string(semconv.DeviceIDKey), Value: deviceID}); err != nil {
 		return fmt.Errorf("emit phone target api.unexpected: %w", err)
 	}
 	return nil

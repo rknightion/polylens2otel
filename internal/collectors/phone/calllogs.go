@@ -16,8 +16,8 @@ import (
 
 	"github.com/rknightion/polylens2otel/internal/collector"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
 const (
@@ -86,14 +86,14 @@ func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitt
 				continue
 			}
 			attrs := []telemetry.Attr{
-				{Key: semconv.AttrDirection, Value: entry.direction},
-				{Key: semconv.AttrRemoteParty, Value: remoteParty(row)},
-				{Key: semconv.AttrLine, Value: row.LineNumber},
-				{Key: semconv.AttrDurationSeconds, Value: durationSeconds(row.Duration)},
-				{Key: semconv.AttrDisposition, Value: entry.direction},
-				{Key: semconv.AttrStartedAt, Value: row.StartTime},
+				{Key: string(semconv.DirectionKey), Value: entry.direction},
+				{Key: string(semconv.RemotePartyKey), Value: remoteParty(row)},
+				{Key: string(semconv.LineKey), Value: row.LineNumber},
+				{Key: string(semconv.DurationSecondsKey), Value: durationSeconds(row.Duration)},
+				{Key: string(semconv.DispositionKey), Value: entry.direction},
+				{Key: string(semconv.StartedAtKey), Value: row.StartTime},
 			}
-			if err := deviceEmitter.LogEvent(ctx, semconv.LogPhoneCallRecord, string(entry.raw), start, attrs...); err != nil {
+			if err := deviceEmitter.LogEvent(ctx, semconv.PolyphoneCallRecordEvent, string(entry.raw), start, attrs...); err != nil {
 				return fmt.Errorf("emit phone %s call record: %w", target.Device.ID, err)
 			}
 			callsByDirection[entry.direction]++
@@ -104,7 +104,7 @@ func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitt
 			if callsByDirection[direction] == 0 {
 				continue
 			}
-			if err := deviceEmitter.Counter(ctx, semconv.MetricPhoneCallsTotal, callsByDirection[direction], telemetry.Attr{Key: semconv.AttrDirection, Value: direction}); err != nil {
+			if err := deviceEmitter.Counter(ctx, semconv.PolyphoneCallsName, callsByDirection[direction], telemetry.Attr{Key: string(semconv.DirectionKey), Value: direction}); err != nil {
 				return fmt.Errorf("emit phone %s call metric: %w", target.Device.ID, err)
 			}
 		}

@@ -17,7 +17,7 @@ import (
 	"github.com/rknightion/polylens2otel/internal/config"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
 	"github.com/rknightion/polylens2otel/internal/phonetarget"
-	"github.com/rknightion/polylens2otel/internal/semconv"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetrytest"
 )
 
@@ -286,7 +286,7 @@ func TestLoggerRejectsUnknownFormat(t *testing.T) {
 func TestTenantEmitterScopesProcessSignalsAcrossTenants(t *testing.T) {
 	recorder := telemetrytest.New()
 	emitter := newTenantEmitter(recorder.Emitter(), []string{"tenant-a", "tenant-b", "tenant-a"})
-	if err := emitter.Gauge(context.Background(), semconv.MetricBuildInfo, 1); err != nil {
+	if err := emitter.Gauge(context.Background(), semconv.BuildInfoName, 1); err != nil {
 		t.Fatal(err)
 	}
 	metrics := recorder.Metrics()
@@ -294,7 +294,7 @@ func TestTenantEmitterScopesProcessSignalsAcrossTenants(t *testing.T) {
 		t.Fatalf("metric count = %d, want 2", len(metrics))
 	}
 	for i, tenant := range []string{"tenant-a", "tenant-b"} {
-		if got := metrics[i].Attrs[semconv.AttrTenantID]; got != tenant {
+		if got := metrics[i].Attrs[string(semconv.TenantIDKey)]; got != tenant {
 			t.Fatalf("metric %d tenant.id = %q, want %q", i, got, tenant)
 		}
 	}
@@ -303,11 +303,11 @@ func TestTenantEmitterScopesProcessSignalsAcrossTenants(t *testing.T) {
 func TestTenantEmitterExplicitTenantDoesNotFanOut(t *testing.T) {
 	recorder := telemetrytest.New()
 	emitter := newTenantEmitter(recorder.Emitter(), []string{"tenant-a", "tenant-b"})
-	if err := emitter.WithTenant("tenant-device").Gauge(context.Background(), semconv.MetricLensDeviceConnected, 1); err != nil {
+	if err := emitter.WithTenant("tenant-device").Gauge(context.Background(), semconv.PolylensDeviceConnectedName, 1); err != nil {
 		t.Fatal(err)
 	}
 	metrics := recorder.Metrics()
-	if len(metrics) != 1 || metrics[0].Attrs[semconv.AttrTenantID] != "tenant-device" {
+	if len(metrics) != 1 || metrics[0].Attrs[string(semconv.TenantIDKey)] != "tenant-device" {
 		t.Fatalf("metrics = %#v", metrics)
 	}
 }
@@ -315,19 +315,19 @@ func TestTenantEmitterExplicitTenantDoesNotFanOut(t *testing.T) {
 func TestTenantEmitterUpdatesAfterDiscovery(t *testing.T) {
 	recorder := telemetrytest.New()
 	emitter := newTenantEmitter(recorder.Emitter(), nil)
-	if err := emitter.Counter(context.Background(), semconv.MetricAuthTokenRefresh, 1); err != nil {
+	if err := emitter.Counter(context.Background(), semconv.AuthTokenRefreshName, 1); err != nil {
 		t.Fatal(err)
 	}
 	emitter.SetTenants([]string{"tenant-a"})
-	if err := emitter.LogEvent(context.Background(), semconv.EventExporterStartup, "started", time.Now()); err != nil {
+	if err := emitter.LogEvent(context.Background(), semconv.StartupEvent, "started", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	metrics := recorder.Metrics()
 	logs := recorder.Logs()
-	if len(metrics) != 1 || metrics[0].Attrs[semconv.AttrTenantID] != discoveryTenantID {
+	if len(metrics) != 1 || metrics[0].Attrs[string(semconv.TenantIDKey)] != discoveryTenantID {
 		t.Fatalf("bootstrap metrics = %#v", metrics)
 	}
-	if len(logs) != 1 || logs[0].Attrs[semconv.AttrTenantID] != "tenant-a" {
+	if len(logs) != 1 || logs[0].Attrs[string(semconv.TenantIDKey)] != "tenant-a" {
 		t.Fatalf("startup logs = %#v", logs)
 	}
 }
@@ -375,7 +375,7 @@ func TestStaticPhoneRuntimeFallsBackWithoutLensCredentials(t *testing.T) {
 	if clientConfig.DeviceMAC != "482567000001" || clientConfig.Password != "configured-password" {
 		t.Fatalf("phone client config = %#v", clientConfig)
 	}
-	if !recorder.HasMetric(semconv.MetricAPIUnexpected, map[string]string{semconv.AttrDeviceID: "482567000001"}, 1) {
+	if !recorder.HasMetric(semconv.APIUnexpectedName, map[string]string{string(semconv.DeviceIDKey): "482567000001"}, 1) {
 		t.Fatal("missing api.unexpected for unavailable Lens policy source")
 	}
 }

@@ -20,6 +20,8 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
 type ProviderOptions struct {
@@ -90,7 +92,7 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 	default:
 		return nil, errors.New("unsupported OTLP protocol")
 	}
-	res, err := resource.New(ctx, resource.WithAttributes(attribute.String("service.name", o.ServiceName), attribute.String("service.version", o.ServiceVersion)))
+	res, err := resource.New(ctx, resource.WithAttributes(semconv.ServiceNameKey.String(o.ServiceName), attribute.String("service.version", o.ServiceVersion)))
 	if err != nil {
 		return nil, err
 	}

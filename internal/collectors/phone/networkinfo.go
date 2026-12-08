@@ -7,8 +7,8 @@ import (
 
 	"github.com/rknightion/polylens2otel/internal/collector"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
 const NetworkInfoID = "phone.network_info"
@@ -43,12 +43,12 @@ func (c networkInfoCollector) Collect(ctx context.Context, emitter telemetry.Emi
 		// Network-info payloads include the phone's address. It is deliberately
 		// omitted from metric labels to avoid exposing a host identifier.
 		target.Device.IP = ""
-		if err := emitGauge(ctx, targetEmitter(emitter, target), semconv.MetricPhoneNetworkInfo, 1,
-			telemetry.Attr{Key: semconv.AttrDHCPEnabled, Value: info.DHCP},
-			telemetry.Attr{Key: semconv.AttrDHCPServer, Value: info.DHCPServer},
-			telemetry.Attr{Key: semconv.AttrDefaultGateway, Value: info.DefaultGateway},
-			telemetry.Attr{Key: semconv.AttrSubnetMask, Value: info.SubnetMask},
-			telemetry.Attr{Key: semconv.AttrBootServerOption, Value: info.DHCPBootServerOption},
+		if err := emitGauge(ctx, targetEmitter(emitter, target), semconv.PolyphoneNetworkInfoName, 1,
+			telemetry.Attr{Key: string(semconv.DHCPEnabledKey), Value: info.DHCP},
+			telemetry.Attr{Key: string(semconv.DHCPServerKey), Value: info.DHCPServer},
+			telemetry.Attr{Key: string(semconv.DefaultGatewayKey), Value: info.DefaultGateway},
+			telemetry.Attr{Key: string(semconv.SubnetMaskKey), Value: info.SubnetMask},
+			telemetry.Attr{Key: string(semconv.BootServerOptionKey), Value: info.DHCPBootServerOption},
 		); err != nil {
 			return err
 		}

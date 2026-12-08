@@ -1,5 +1,7 @@
 # Signals
 
+See the generated [telemetry reference](telemetry.md) for the complete OTLP metric, span, log-event and attribute contract generated from `telemetry/registry`.
+
 ## Lens metrics
 
 | OTLP name | Prometheus name | Meaning |

@@ -20,7 +20,7 @@ import (
 	"github.com/rknightion/polylens2otel/internal/lensclient"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
 	"github.com/rknightion/polylens2otel/internal/phonetarget"
-	"github.com/rknightion/polylens2otel/internal/semconv"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetrytest"
 )
 
@@ -97,7 +97,7 @@ func TestCertificateCNMismatchIsUnexpectedBeforeCredential(t *testing.T) {
 	if got := requests.Load(); got != 0 {
 		t.Fatalf("HTTP requests = %d, want no request or credential after CN mismatch", got)
 	}
-	if !recorder.HasMetric(semconv.MetricAPIUnexpected, map[string]string{semconv.AttrDeviceID: "deskie"}, 1) {
+	if !recorder.HasMetric(semconv.APIUnexpectedName, map[string]string{string(semconv.DeviceIDKey): "deskie"}, 1) {
 		t.Fatal("missing api.unexpected metric for certificate identity mismatch")
 	}
 	for _, metric := range recorder.Metrics() {
@@ -295,7 +295,7 @@ func TestPolicyFailureFallsBackWithoutLeakingCredential(t *testing.T) {
 	if policy.calls != 1 {
 		t.Fatalf("policy calls = %d, want 1", policy.calls)
 	}
-	if !recorder.HasMetric(semconv.MetricAPIUnexpected, nil, 1) {
+	if !recorder.HasMetric(semconv.APIUnexpectedName, nil, 1) {
 		t.Fatal("missing api.unexpected metric for Lens policy fallback")
 	}
 	for _, metric := range recorder.Metrics() {
@@ -381,7 +381,7 @@ func assertConfiguredPasswordFallback(t *testing.T, policy phonetarget.PolicyPas
 	if usedPassword != fallback {
 		t.Fatalf("phone used password %q, want configured fallback", usedPassword)
 	}
-	if !recorder.HasMetric(semconv.MetricAPIUnexpected, map[string]string{semconv.AttrDeviceID: "device"}, 1) {
+	if !recorder.HasMetric(semconv.APIUnexpectedName, map[string]string{string(semconv.DeviceIDKey): "device"}, 1) {
 		t.Fatal("missing api.unexpected metric for Lens policy fallback")
 	}
 }

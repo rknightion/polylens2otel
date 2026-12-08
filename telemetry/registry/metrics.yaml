@@ -1,0 +1,509 @@
+groups:
+  - id: metric.polylens.device.connected
+    type: metric
+    metric_name: polylens.device.connected
+    stability: development
+    brief: "Poly Lens device connection state (1 connected, 0 disconnected)."
+    instrument: gauge
+    unit: "1"
+    attributes:
+      - ref: tenant.id
+        requirement_level: required
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+  - id: metric.polylens.device.last_detected_seconds
+    type: metric
+    metric_name: polylens.device.last_detected_seconds
+    stability: development
+    brief: "Seconds elapsed since Poly Lens last detected the device."
+    instrument: gauge
+    unit: "s"
+    attributes:
+      - ref: tenant.id
+        requirement_level: required
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+  - id: metric.polylens.device.last_config_request_seconds
+    type: metric
+    metric_name: polylens.device.last_config_request_seconds
+    stability: development
+    brief: "Seconds elapsed since the device last requested configuration from Poly Lens."
+    instrument: gauge
+    unit: "s"
+    attributes:
+      - ref: tenant.id
+        requirement_level: required
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+  - id: metric.polylens.device.firmware_info
+    type: metric
+    metric_name: polylens.device.firmware_info
+    stability: development
+    brief: "Current device software version and build metadata."
+    instrument: gauge
+    unit: "1"
+    attributes:
+      - ref: tenant.id
+        requirement_level: required
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+      - ref: version
+        requirement_level: required
+      - ref: build
+        requirement_level: required
+  - id: metric.polylens.device.firmware_current
+    type: metric
+    metric_name: polylens.device.firmware_current
+    stability: development
+    brief: "Whether the installed firmware matches the latest available version (1 current, 0 outdated)."
+    instrument: gauge
+    unit: "1"
+    attributes:
+      - ref: tenant.id
+        requirement_level: required
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+  - id: metric.polylens.device.active_calls
+    type: metric
+    metric_name: polylens.device.active_calls
+    stability: development
+    brief: "Active calls per device grouped by call state."
+    instrument: gauge
+    unit: "{call}"
+    attributes:
+      - ref: tenant.id
+        requirement_level: required
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+      - ref: state
+        requirement_level: required
+  - id: metric.polylens.stream.connected
+    type: metric
+    metric_name: polylens.stream.connected
+    stability: development
+    brief: "Poly Lens deviceStream WebSocket connection state (1 connected, 0 disconnected)."
+    instrument: gauge
+    unit: "1"
+  - id: metric.polyphone.uptime_seconds
+    type: metric
+    metric_name: polyphone.uptime_seconds
+    stability: development
+    brief: "Reported phone uptime in seconds."
+    instrument: gauge
+    unit: "s"
+    attributes:
+      - ref: tenant.id
+        requirement_level: recommended
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+  - id: metric.polyphone.network.packets
+    type: metric
+    metric_name: polyphone.network.packets
+    stability: development
+    brief: "Monotonic phone network packet counts by direction."
+    instrument: counter
+    unit: "{packet}"
+    attributes:
+      - ref: tenant.id
+        requirement_level: recommended
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+      - ref: direction
+        requirement_level: required
+  - id: metric.polyphone.line.registered
+    type: metric
+    metric_name: polyphone.line.registered
+    stability: development
+    brief: "Registration state per logical phone line (1 registered, 0 unregistered)."
+    instrument: gauge
+    unit: "1"
+    attributes:
+      - ref: tenant.id
+        requirement_level: recommended
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+      - ref: line
+        requirement_level: required
+      - ref: label
+        requirement_level: required
+      - ref: sip_address
+        requirement_level: required
+  - id: metric.polyphone.lines_total
+    type: metric
+    metric_name: polyphone.lines_total
+    stability: development
+    brief: "Logical phone line count after collapsing duplicate line-key records."
+    instrument: gauge
+    unit: "{line}"
+    attributes:
+      - ref: tenant.id
+        requirement_level: recommended
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+  - id: metric.polyphone.config_param_source
+    type: metric
+    metric_name: polyphone.config_param_source
+    stability: development
+    brief: "Provisioning source of an allowlisted phone configuration parameter."
+    instrument: gauge
+    unit: "1"
+    attributes:
+      - ref: tenant.id
+        requirement_level: recommended
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+      - ref: param
+        requirement_level: required
+      - ref: source
+        requirement_level: required
+  - id: metric.polyphone.api_state
+    type: metric
+    metric_name: polyphone.api_state
+    stability: development
+    brief: "One-hot phone REST API probe state (1 current state, 0 noncurrent states)."
+    instrument: gauge
+    unit: "1"
+    attributes:
+      - ref: tenant.id
+        requirement_level: recommended
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+      - ref: state
+        requirement_level: required
+  - id: metric.polyphone.network.info
+    type: metric
+    metric_name: polyphone.network.info
+    stability: development
+    brief: "Current phone network configuration metadata."
+    instrument: gauge
+    unit: "1"
+    attributes:
+      - ref: tenant.id
+        requirement_level: recommended
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+      - ref: dhcp_enabled
+        requirement_level: required
+      - ref: dhcp_server
+        requirement_level: required
+      - ref: default_gateway
+        requirement_level: required
+      - ref: subnet_mask
+        requirement_level: required
+      - ref: boot_server_option
+        requirement_level: required
+  - id: metric.polyphone.calls
+    type: metric
+    metric_name: polyphone.calls
+    stability: development
+    brief: "New phone call-log records counted by direction."
+    instrument: counter
+    unit: "{call}"
+    attributes:
+      - ref: tenant.id
+        requirement_level: recommended
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+      - ref: direction
+        requirement_level: required
+  - id: metric.polylens2otel.build_info
+    type: metric
+    metric_name: polylens2otel.build_info
+    stability: development
+    brief: "Exporter build metadata gauge."
+    instrument: gauge
+    unit: "1"
+    attributes:
+      - ref: version
+        requirement_level: required
+      - ref: commit
+        requirement_level: required
+      - ref: date
+        requirement_level: required
+  - id: metric.polylens2otel.collector.duration
+    type: metric
+    metric_name: polylens2otel.collector.duration
+    stability: development
+    brief: "Wall-clock duration of a scheduled collector run."
+    instrument: gauge
+    unit: "s"
+    attributes:
+      - ref: collector.id
+        requirement_level: required
+  - id: metric.polylens2otel.collector.availability
+    type: metric
+    metric_name: polylens2otel.collector.availability
+    stability: development
+    brief: "Outcome of the last scheduled collector run (1 succeeded, 0 failed)."
+    instrument: gauge
+    unit: "1"
+    attributes:
+      - ref: collector.id
+        requirement_level: required
+  - id: metric.polylens2otel.collector.expected_interval
+    type: metric
+    metric_name: polylens2otel.collector.expected_interval
+    stability: development
+    brief: "Configured polling interval for a scheduled collector."
+    instrument: gauge
+    unit: "s"
+    attributes:
+      - ref: collector.id
+        requirement_level: required
+  - id: metric.polylens2otel.http.client.request.duration
+    type: metric
+    metric_name: polylens2otel.http.client.request.duration
+    stability: development
+    brief: "Duration of outbound HTTP requests made by Lens and phone clients."
+    instrument: gauge
+    unit: "s"
+    attributes:
+      - ref: source
+        requirement_level: required
+  - id: metric.polylens2otel.http_4xx
+    type: metric
+    metric_name: polylens2otel.http_4xx
+    stability: development
+    brief: "Count of outbound HTTP 4xx responses by API source."
+    instrument: counter
+    unit: "{response}"
+    attributes:
+      - ref: source
+        requirement_level: required
+  - id: metric.polylens2otel.http_5xx
+    type: metric
+    metric_name: polylens2otel.http_5xx
+    stability: development
+    brief: "Count of outbound HTTP 5xx responses by API source."
+    instrument: counter
+    unit: "{response}"
+    attributes:
+      - ref: source
+        requirement_level: required
+  - id: metric.polylens2otel.api.unexpected
+    type: metric
+    metric_name: polylens2otel.api.unexpected
+    stability: development
+    brief: "Unexpected upstream API or target resolution condition."
+    instrument: gauge
+    unit: "1"
+    attributes:
+      - ref: source
+        requirement_level: recommended
+      - ref: device.id
+        requirement_level: recommended
+  - id: metric.polylens2otel.auth.token.refresh
+    type: metric
+    metric_name: polylens2otel.auth.token.refresh
+    stability: development
+    brief: "Count of Poly Lens OAuth token refreshes."
+    instrument: counter
+    unit: "{refresh}"
+    attributes:
+      - ref: source
+        requirement_level: required
+  - id: metric.polylens2otel.auth.token.expires_seconds
+    type: metric
+    metric_name: polylens2otel.auth.token.expires_seconds
+    stability: development
+    brief: "Lifetime in seconds returned on the latest Poly Lens token refresh."
+    instrument: gauge
+    unit: "s"
+    attributes:
+      - ref: source
+        requirement_level: required
+  - id: metric.polylens2otel.stream.reconnects
+    type: metric
+    metric_name: polylens2otel.stream.reconnects
+    stability: development
+    brief: "Count of Poly Lens deviceStream WebSocket reconnection attempts."
+    instrument: counter
+    unit: "{reconnect}"
+  - id: metric.polylens2otel.stream.messages
+    type: metric
+    metric_name: polylens2otel.stream.messages
+    stability: development
+    brief: "Count of deviceStream device update messages processed."
+    instrument: counter
+    unit: "{message}"
+    attributes:
+      - ref: tenant.id
+        requirement_level: required
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+  - id: metric.polylens2otel.stream.last_message_seconds
+    type: metric
+    metric_name: polylens2otel.stream.last_message_seconds
+    stability: development
+    brief: "Reset to zero when a deviceStream device update message is received."
+    instrument: gauge
+    unit: "s"
+    attributes:
+      - ref: tenant.id
+        requirement_level: required
+      - ref: device.id
+        requirement_level: required
+      - ref: device.name
+        requirement_level: required
+      - ref: device.mac
+        requirement_level: required
+      - ref: device.model
+        requirement_level: required
+      - ref: site.name
+        requirement_level: recommended
+  - id: metric.polylens2otel.ingest.emitted_points
+    type: metric
+    metric_name: polylens2otel.ingest.emitted_points
+    stability: development
+    brief: "Count of ingested records emitted as OTLP log events."
+    instrument: counter
+    unit: "{record}"
+    attributes:
+      - ref: tenant.id
+        requirement_level: required
+      - ref: collector.id
+        requirement_level: required
+  - id: metric.polylens2otel.ingest.source_records
+    type: metric
+    metric_name: polylens2otel.ingest.source_records
+    stability: development
+    brief: "Count of source records inspected by the Lens CDR collector."
+    instrument: counter
+    unit: "{record}"
+    attributes:
+      - ref: tenant.id
+        requirement_level: required
+      - ref: collector.id
+        requirement_level: required
+  - id: metric.polylens2otel.checkpoint.persist.errors
+    type: metric
+    metric_name: polylens2otel.checkpoint.persist.errors
+    stability: development
+    brief: "Count of failures persisting collector watermark checkpoints."
+    instrument: counter
+    unit: "{error}"
+    attributes:
+      - ref: tenant.id
+        requirement_level: required
+      - ref: collector.id
+        requirement_level: required

@@ -12,8 +12,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
 const (
@@ -65,7 +65,7 @@ func (s *Stream) Run(ctx context.Context) error {
 	}
 	for failures := 0; ; failures++ {
 		if failures > 0 {
-			if err := s.cfg.Emitter.Counter(ctx, semconv.MetricStreamReconnects, 1); err != nil {
+			if err := s.cfg.Emitter.Counter(ctx, semconv.StreamReconnectsName, 1); err != nil {
 				if ctx.Err() != nil {
 					return nil
 				}
@@ -154,10 +154,10 @@ func (s *Stream) session(ctx context.Context) (err error) {
 	}}); err != nil {
 		return fmt.Errorf("start Lens stream subscription: %w", err)
 	}
-	if err := s.cfg.Emitter.Gauge(ctx, semconv.MetricLensStreamConnected, 1); err != nil {
+	if err := s.cfg.Emitter.Gauge(ctx, semconv.PolylensStreamConnectedName, 1); err != nil {
 		return fmt.Errorf("emit connected Lens stream: %w", err)
 	}
-	defer s.cfg.Emitter.Gauge(context.Background(), semconv.MetricLensStreamConnected, 0) //nolint:errcheck // context cancellation must not suppress the disconnect measurement.
+	defer s.cfg.Emitter.Gauge(context.Background(), semconv.PolylensStreamConnectedName, 0) //nolint:errcheck // context cancellation must not suppress the disconnect measurement.
 
 	for {
 		message, err := s.read(ctx, conn)
@@ -201,13 +201,13 @@ func (s *Stream) emitDevice(ctx context.Context, payload map[string]any) error {
 	if d.Connected {
 		connected = 1
 	}
-	if err := emitter.Gauge(ctx, semconv.MetricLensDeviceConnected, connected); err != nil {
+	if err := emitter.Gauge(ctx, semconv.PolylensDeviceConnectedName, connected); err != nil {
 		return fmt.Errorf("emit Lens streamed device connection: %w", err)
 	}
-	if err := emitter.Counter(ctx, semconv.MetricStreamMessages, 1); err != nil {
+	if err := emitter.Counter(ctx, semconv.StreamMessagesName, 1); err != nil {
 		return fmt.Errorf("emit Lens stream message: %w", err)
 	}
-	if err := emitter.Gauge(ctx, semconv.MetricStreamLastMessageSeconds, 0); err != nil {
+	if err := emitter.Gauge(ctx, semconv.StreamLastMessageSecondsName, 0); err != nil {
 		return fmt.Errorf("emit Lens stream last message: %w", err)
 	}
 	return nil

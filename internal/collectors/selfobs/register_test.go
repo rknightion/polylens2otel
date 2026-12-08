@@ -7,7 +7,7 @@ import (
 
 	"github.com/rknightion/polylens2otel/internal/collector"
 	"github.com/rknightion/polylens2otel/internal/config"
-	"github.com/rknightion/polylens2otel/internal/semconv"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetrytest"
 	"github.com/rknightion/polylens2otel/internal/version"
 )
@@ -34,18 +34,18 @@ func TestRegisterBuildInfoCollector(t *testing.T) {
 		t.Fatalf("run self-observability collector: %v", err)
 	}
 	attrs := map[string]string{
-		semconv.AttrVersion: version.Version,
-		semconv.AttrCommit:  version.Commit,
-		semconv.AttrDate:    version.BuildDate,
+		string(semconv.VersionKey): version.Version,
+		string(semconv.CommitKey):  version.Commit,
+		string(semconv.DateKey):    version.BuildDate,
 	}
-	if !recorder.HasMetric(semconv.MetricBuildInfo, attrs, 1) {
+	if !recorder.HasMetric(semconv.BuildInfoName, attrs, 1) {
 		t.Fatal("missing build_info metric")
 	}
-	collectorAttrs := map[string]string{semconv.AttrCollectorID: "selfobs.internal"}
+	collectorAttrs := map[string]string{string(semconv.CollectorIDKey): "selfobs.internal"}
 	for _, name := range []string{
-		semconv.MetricCollectorDuration,
-		semconv.MetricCollectorAvailability,
-		semconv.MetricCollectorExpectedInterval,
+		semconv.CollectorDurationName,
+		semconv.CollectorAvailabilityName,
+		semconv.CollectorExpectedIntervalName,
 	} {
 		if !hasMetricWithAttrs(recorder, name, collectorAttrs) {
 			t.Fatalf("missing scheduler-owned metric %s", name)

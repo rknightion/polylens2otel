@@ -1,0 +1,160 @@
+groups:
+  - id: registry.polylens2otel
+    type: attribute_group
+    brief: Attributes polylens2otel records on its emitted metrics, spans and log events.
+    attributes:
+      - id: boot_server_option
+        type: string
+        stability: development
+        brief: Phone DHCP boot-server option value.
+        examples: ["160"]
+      - id: build
+        type: string
+        stability: development
+        brief: Device firmware build identifier.
+        examples: ["1321"]
+      - id: build.date
+        type: string
+        stability: development
+        brief: Build timestamp of the running polylens2otel binary.
+        examples: ["2026-01-01T00:00:00Z"]
+      - id: collector.id
+        type: string
+        stability: development
+        brief: Identifier of the scheduled collector.
+        examples: ["lens.devices", "phone.status", "selfobs.internal"]
+      - id: commit
+        type: string
+        stability: development
+        brief: Git commit SHA of the running polylens2otel build.
+        examples: ["abc1234"]
+      - id: date
+        type: string
+        stability: development
+        brief: Build date recorded on polylens2otel.build_info.
+        examples: ["2026-01-01T00:00:00Z"]
+      - id: default_gateway
+        type: string
+        stability: development
+        brief: Phone configured default gateway address.
+        examples: ["192.0.2.254"]
+      - id: device.id
+        type: string
+        stability: development
+        brief: Unique device identifier from Poly Lens.
+        examples: ["482567139733"]
+      - id: device.mac
+        type: string
+        stability: development
+        brief: Device hardware MAC address.
+        examples: ["48:25:67:13:97:33"]
+      - id: device.model
+        type: string
+        stability: development
+        brief: Device hardware model name.
+        examples: ["Edge E350"]
+      - id: device.name
+        type: string
+        stability: development
+        brief: Configured device display name.
+        examples: ["deskie"]
+      - id: dhcp_enabled
+        type: string
+        stability: development
+        brief: Phone DHCP client enablement state.
+        examples: ["enabled"]
+      - id: dhcp_server
+        type: string
+        stability: development
+        brief: Phone DHCP server address.
+        examples: ["192.0.2.254"]
+      - id: direction
+        type: string
+        stability: development
+        brief: Traffic or call direction (for example rx, tx, placed, received or missed).
+        examples: ["rx", "tx", "placed"]
+      - id: disposition
+        type: string
+        stability: development
+        brief: Call record outcome or disposition.
+        examples: ["placed", "received", "missed"]
+      - id: duration_seconds
+        type: string
+        stability: development
+        brief: Call duration in seconds formatted as a log attribute string.
+        examples: ["42"]
+      - id: event.name
+        type: string
+        stability: development
+        brief: OTLP log event name identifying the structured log record type.
+        examples: ["polylens.cdr", "polyphone.call_record", "polylens2otel.startup"]
+      - id: label
+        type: string
+        stability: development
+        brief: Configured display label for a phone line.
+        examples: ["Desk Line 1"]
+      - id: line
+        type: string
+        stability: development
+        brief: Logical phone line number.
+        examples: ["1"]
+      - id: net.host.ip
+        type: string
+        stability: development
+        brief: Device IP address recorded on Lens CDR log events and omitted from metric series.
+        examples: ["192.0.2.139"]
+      - id: param
+        type: string
+        stability: development
+        brief: Allowlisted phone configuration parameter name.
+        examples: ["reg.1.address"]
+      - id: remote_party
+        type: string
+        stability: development
+        brief: Remote party name or number on a phone call record.
+        examples: ["Reception"]
+      - id: service.name
+        type: string
+        stability: development
+        brief: Logical OTLP service name.
+        examples: ["polylens2otel"]
+      - id: sip_address
+        type: string
+        stability: development
+        brief: SIP registration address for a phone line.
+        examples: ["1001@example.test"]
+      - id: site.name
+        type: string
+        stability: development
+        brief: Poly Lens site name assigned to the device.
+        examples: ["Home"]
+      - id: source
+        type: string
+        stability: development
+        brief: Origin source label (for example lens, phone, or a phone configuration source).
+        examples: ["lens", "phone", "default"]
+      - id: started_at
+        type: string
+        stability: development
+        brief: Original local wall-clock start timestamp string from a phone call record.
+        examples: ["2026-01-01T12:00:00"]
+      - id: state
+        type: string
+        stability: development
+        brief: Phone API probe state or active call state.
+        examples: ["ok", "api_disabled", "auth_failed", "unreachable", "connected"]
+      - id: subnet_mask
+        type: string
+        stability: development
+        brief: Phone IPv4 subnet mask.
+        examples: ["255.255.255.0"]
+      - id: tenant.id
+        type: string
+        stability: development
+        brief: Poly Lens tenant identifier stamped at the emitter boundary.
+        examples: ["00000000-0000-4000-8000-000000000001"]
+      - id: version
+        type: string
+        stability: development
+        brief: Software or firmware version string.
+        examples: ["8.6.0.1321"]

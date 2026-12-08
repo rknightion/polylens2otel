@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
 type Scheduler struct {
@@ -43,7 +43,7 @@ func (s *Scheduler) loop(ctx context.Context, c Collector) {
 }
 func (s *Scheduler) RunOnce(ctx context.Context, c Collector) (err error) {
 	started := time.Now()
-	attrs := []telemetry.Attr{{Key: semconv.AttrCollectorID, Value: c.ID()}}
+	attrs := []telemetry.Attr{{Key: string(semconv.CollectorIDKey), Value: c.ID()}}
 	spanCtx, end := s.emitter.StartSpan(ctx, "collector."+c.ID(), attrs...)
 	success := 0.0
 	defer func() {
@@ -53,9 +53,9 @@ func (s *Scheduler) RunOnce(ctx context.Context, c Collector) (err error) {
 		if err == nil {
 			success = 1
 		}
-		_ = s.emitter.Gauge(ctx, semconv.MetricCollectorDuration, time.Since(started).Seconds(), attrs...)
-		_ = s.emitter.Gauge(ctx, semconv.MetricCollectorAvailability, success, attrs...)
-		_ = s.emitter.Gauge(ctx, semconv.MetricCollectorExpectedInterval, c.Interval().Seconds(), attrs...)
+		_ = s.emitter.Gauge(ctx, semconv.CollectorDurationName, time.Since(started).Seconds(), attrs...)
+		_ = s.emitter.Gauge(ctx, semconv.CollectorAvailabilityName, success, attrs...)
+		_ = s.emitter.Gauge(ctx, semconv.CollectorExpectedIntervalName, c.Interval().Seconds(), attrs...)
 		end(err)
 		if err != nil {
 			s.logger.Warn("collector run failed", "collector", c.ID(), "error", err)

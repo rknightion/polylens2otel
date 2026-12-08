@@ -83,12 +83,12 @@ build version. The default `current` mode always checks the live revision.
 - `1.0.0` stays forbidden until a second Lens tenant exists and a non-empty two-day CDR window has
   been observed. Re-check both at the start of a run. There is deliberately no cardinality limiter
   until `polylens_device_connected` reports 50 or more series.
-- `internal/semconv` owns every signal name and `internal/telemetry` is the only OTLP package;
+- `internal/telemetry/semconv` owns every signal name and `internal/telemetry` is the only OTLP package;
   `cmd/polylens2otel/collectors_import.go` is the frozen domain call list.
 
 ## Mutexes
 
-- Single owner, never two lanes: `internal/semconv/**` (frozen first, then read-only),
+- Single owner, never two lanes: `telemetry/registry/**` and `internal/telemetry/semconv/**` (frozen first, then read-only),
   `cmd/polylens2otel/collectors_import.go`, `internal/config/**` with `config.example.yaml`,
   `spec/signal-catalog.json` (late integration pass), `grafana/build_dashboard.py` and
   `grafana/build_rules.py`. One new signal touches six files, four of them shared, so signal lanes

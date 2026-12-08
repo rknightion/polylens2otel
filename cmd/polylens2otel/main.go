@@ -28,8 +28,8 @@ import (
 	"github.com/rknightion/polylens2otel/internal/lensstream"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
 	"github.com/rknightion/polylens2otel/internal/phonetarget"
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 	"github.com/rknightion/polylens2otel/internal/version"
 )
 
@@ -203,10 +203,10 @@ func runWithPhoneFactory(ctx context.Context, args []string, stdout, stderr io.W
 		Services: services,
 	}
 	registerAll(deps)
-	if err := runtimeEmitter.LogEvent(runCtx, semconv.EventExporterStartup, "polylens2otel started", time.Now(),
-		telemetry.Attr{Key: semconv.AttrVersion, Value: version.Version},
-		telemetry.Attr{Key: semconv.AttrCommit, Value: version.Commit},
-		telemetry.Attr{Key: semconv.AttrBuildDate, Value: version.BuildDate},
+	if err := runtimeEmitter.LogEvent(runCtx, semconv.StartupEvent, "polylens2otel started", time.Now(),
+		telemetry.Attr{Key: string(semconv.VersionKey), Value: version.Version},
+		telemetry.Attr{Key: string(semconv.CommitKey), Value: version.Commit},
+		telemetry.Attr{Key: string(semconv.BuildDateKey), Value: version.BuildDate},
 	); err != nil {
 		if ctx.Err() != nil {
 			return 0
