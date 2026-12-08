@@ -50,8 +50,20 @@ spec:
           {{- end }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
-          # The exporter is OTLP-push-only and exposes no HTTP health endpoint.
-          # Kubernetes observes container process status; do not invent probes.
+          startupProbe:
+            exec:
+              command: ["/usr/local/bin/polylens2otel", "-config", "/etc/polylens2otel/config.yaml", "-healthcheck"]
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: ["/usr/local/bin/polylens2otel", "-config", "/etc/polylens2otel/config.yaml", "-healthcheck"]
+            periodSeconds: 15
+          livenessProbe:
+            exec:
+              command: ["/usr/local/bin/polylens2otel", "-config", "/etc/polylens2otel/config.yaml", "-healthcheck"]
+            periodSeconds: 30
+            failureThreshold: 3
           volumeMounts:
             - name: config
               mountPath: /etc/polylens2otel

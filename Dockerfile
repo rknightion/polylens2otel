@@ -24,5 +24,6 @@ FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c86
 COPY --from=build /out/polylens2otel /usr/local/bin/polylens2otel
 COPY --from=build --chown=65532:65532 /out/state /var/lib/polylens2otel
 USER 65532:65532
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["/usr/local/bin/polylens2otel", "-healthcheck"]
 ENTRYPOINT ["/usr/local/bin/polylens2otel"]
 CMD []

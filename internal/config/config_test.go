@@ -122,3 +122,35 @@ func TestValidateRejectsUnverifiableStaticPhoneIdentityWithoutLensCredentials(t 
 		t.Fatalf("Validate() error = %v; want static target identity error", err)
 	}
 }
+
+func TestDefaultHealthListenIsLoopback(t *testing.T) {
+	t.Parallel()
+
+	if got := Default().Health.Listen; got != "127.0.0.1:9464" {
+		t.Fatalf("Default().Health.Listen = %q, want 127.0.0.1:9464", got)
+	}
+}
+
+func TestValidateHealthListenRequiresLoopback(t *testing.T) {
+	t.Parallel()
+
+	for _, valid := range []string{"127.0.0.1:9464", "localhost:9464", "[::1]:9464", "127.0.0.1:0"} {
+		cfg := Default()
+		cfg.Phone.Enabled = false
+		cfg.OTLP.Endpoint = "http://collector.example:4318"
+		cfg.Health.Listen = valid
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("Validate() rejected loopback health.listen %q: %v", valid, err)
+		}
+	}
+
+	for _, invalid := range []string{"", "0.0.0.0:9464", ":9464", "[::]:9464", "example.com:9464", "127.0.0.1:", "127.0.0.1"} {
+		cfg := Default()
+		cfg.Phone.Enabled = false
+		cfg.OTLP.Endpoint = "http://collector.example:4318"
+		cfg.Health.Listen = invalid
+		if err := cfg.Validate(); err == nil {
+			t.Fatalf("Validate() accepted non-loopback/invalid health.listen %q", invalid)
+		}
+	}
+}

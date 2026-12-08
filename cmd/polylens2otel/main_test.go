@@ -3,10 +3,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +28,238 @@ func TestVersionExitsWithoutConfiguration(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "commit=") {
 		t.Fatalf("version output = %q", stdout.String())
+	}
+}
+
+func TestHealthcheckFlagExitsZeroWhenHealthyAndNonZeroWhenUnreachable(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/healthz" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	}))
+	addr := strings.TrimPrefix(srv.URL, "http://")
+	t.Setenv("PL2O_HEALTH__LISTEN", addr)
+
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), []string{"-healthcheck"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("healthy -healthcheck exit code = %d, want 0 (stderr=%s)", code, stderr.String())
+	}
+
+	srv.Close()
+	stdout.Reset()
+	stderr.Reset()
+	if code := run(context.Background(), []string{"-healthcheck"}, &stdout, &stderr); code == 0 {
+		t.Fatalf("unreachable -healthcheck exit code = 0, want non-zero")
+	}
+}
+
+func TestHealthcheckRejectsUnhealthyStatus(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	}))
+	defer srv.Close()
+	t.Setenv("PL2O_HEALTH__LISTEN", strings.TrimPrefix(srv.URL, "http://"))
+
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), []string{"-healthcheck"}, &stdout, &stderr); code == 0 {
+		t.Fatal("503 /healthz returned exit code 0, want non-zero")
+	}
+}
+
+func TestHealthcheckRejectsVersionFlag(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), []string{"-version", "-healthcheck"}, &stdout, &stderr); code == 0 {
+		t.Fatal("combined -version and -healthcheck returned exit code 0, want non-zero")
+	}
+}
+
+func TestHealthcheckFailsOnUnusedLoopbackPort(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	_ = ln.Close()
+	t.Setenv("PL2O_HEALTH__LISTEN", addr)
+
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), []string{"-healthcheck"}, &stdout, &stderr); code == 0 {
+		t.Fatal("closed loopback port returned exit code 0, want non-zero")
+	}
+}
+
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func TestRuntimeHealthEndpointAndProbeLifecycle(t *testing.T) {
+	otlpSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer otlpSrv.Close()
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	healthAddr := ln.Addr().String()
+	_ = ln.Close()
+
+	t.Setenv("PL2O_OTLP__ENDPOINT", otlpSrv.URL)
+	t.Setenv("PL2O_OTLP__INSECURE", "true")
+	t.Setenv("PL2O_PHONE__ENABLED", "false")
+	t.Setenv("PL2O_STATE__DIR", t.TempDir())
+	t.Setenv("PL2O_HEALTH__LISTEN", healthAddr)
+
+	runCtx, cancelRun := context.WithCancel(context.Background())
+	defer cancelRun()
+
+	var runStdout, runStderr syncBuffer
+	exitCh := make(chan int, 1)
+	go func() {
+		exitCh <- run(runCtx, nil, &runStdout, &runStderr)
+	}()
+
+	deadline := time.Now().Add(5 * time.Second)
+	var probeCode int
+	var probeErr bytes.Buffer
+	for time.Now().Before(deadline) {
+		select {
+		case code := <-exitCh:
+			t.Fatalf("runtime exited early with code %d, stderr=%s", code, runStderr.String())
+		default:
+		}
+		probeErr.Reset()
+		var probeOut bytes.Buffer
+		probeCode = run(context.Background(), []string{"-healthcheck"}, &probeOut, &probeErr)
+		if probeCode == 0 {
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	if probeCode != 0 {
+		cancelRun()
+		<-exitCh
+		t.Fatalf("-healthcheck did not return 0 while runtime served /healthz: code=%d stderr=%s runStderr=%s", probeCode, probeErr.String(), runStderr.String())
+	}
+
+	resp, err := http.Get("http://" + healthAddr + "/healthz")
+	if err != nil {
+		cancelRun()
+		<-exitCh
+		t.Fatalf("GET /healthz: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		cancelRun()
+		<-exitCh
+		t.Fatalf("GET /healthz status = %d, want 200", resp.StatusCode)
+	}
+
+	cancelRun()
+	if code := <-exitCh; code != 0 {
+		t.Fatalf("runtime exit code on cancellation = %d, stderr=%s", code, runStderr.String())
+	}
+
+	var afterOut, afterErr bytes.Buffer
+	if code := run(context.Background(), []string{"-healthcheck"}, &afterOut, &afterErr); code == 0 {
+		t.Fatal("-healthcheck returned 0 after runtime stopped")
+	}
+}
+
+type blockingPhoneAPI struct {
+	staticPhoneAPI
+	once    sync.Once
+	started chan struct{}
+	release chan struct{}
+}
+
+func (b *blockingPhoneAPI) Probe(ctx context.Context) (phoneclient.State, error) {
+	b.once.Do(func() { close(b.started) })
+	select {
+	case <-b.release:
+		return phoneclient.StateOK, nil
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+}
+
+func TestRuntimeHealthEndpointRespondsDuringPhoneTargetResolution(t *testing.T) {
+	otlpSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer otlpSrv.Close()
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	healthAddr := ln.Addr().String()
+	_ = ln.Close()
+
+	t.Setenv("PL2O_OTLP__ENDPOINT", otlpSrv.URL)
+	t.Setenv("PL2O_OTLP__INSECURE", "true")
+	t.Setenv("PL2O_PHONE__ENABLED", "true")
+	t.Setenv("PL2O_PHONE__AUTH__PASSWORD", "test-phone-password")
+	t.Setenv("PL2O_PHONE__TARGETS__482567000001", "phone.example")
+	t.Setenv("PL2O_STATE__DIR", t.TempDir())
+	t.Setenv("PL2O_HEALTH__LISTEN", healthAddr)
+
+	probeStarted := make(chan struct{})
+	releaseProbe := make(chan struct{})
+	api := &blockingPhoneAPI{started: probeStarted, release: releaseProbe}
+
+	runCtx, cancelRun := context.WithCancel(context.Background())
+	defer cancelRun()
+	defer func() {
+		select {
+		case <-releaseProbe:
+		default:
+			close(releaseProbe)
+		}
+	}()
+
+	var runStdout, runStderr syncBuffer
+	exitCh := make(chan int, 1)
+	go func() {
+		exitCh <- runWithPhoneFactory(runCtx, nil, &runStdout, &runStderr, func(phoneclient.Config) (phonetarget.API, error) {
+			return api, nil
+		})
+	}()
+
+	select {
+	case <-probeStarted:
+	case code := <-exitCh:
+		t.Fatalf("runtime exited before phone probe started (code=%d stderr=%s)", code, runStderr.String())
+	case <-time.After(5 * time.Second):
+		t.Fatalf("timed out waiting for phone target resolution to start (stderr=%s)", runStderr.String())
+	}
+
+	var probeOut, probeErr bytes.Buffer
+	if code := run(context.Background(), []string{"-healthcheck"}, &probeOut, &probeErr); code != 0 {
+		t.Fatalf("-healthcheck during phone target resolution exited %d, want 0 (stderr=%s)", code, probeErr.String())
+	}
+
+	close(releaseProbe)
+	cancelRun()
+	if code := <-exitCh; code != 0 {
+		t.Fatalf("runtime exit code = %d, stderr=%s", code, runStderr.String())
 	}
 }
 

@@ -121,5 +121,7 @@ config:
       basic_auth_user: ""
   state:
     dir: /var/lib/polylens2otel
+  health:
+    listen: 127.0.0.1:9464
   cardinality:
     max_devices: 500

@@ -35,7 +35,7 @@ helm install polylens oci://ghcr.io/rknightion/charts/polylens2otel \
 
 The chart mounts non-secret configuration at
 `/etc/polylens2otel/config.yaml` and persists file-backed state under
-`/var/lib/polylens2otel`. The process is OTLP-push-only and exposes no HTTP
-health endpoint, so the Deployment intentionally has no fabricated probes.
+`/var/lib/polylens2otel`. The readiness and liveness probes invoke the
+binary's `-healthcheck` flag against its loopback `/healthz` endpoint.
 
 {{ template "chart.valuesSection" . }}
