@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetrytest"
 )
 
@@ -33,14 +33,14 @@ func TestCallLogsEmitRowsPerDevice(t *testing.T) {
 	for _, device := range []string{"deskie", "extra"} {
 		count := 0
 		for _, log := range logs {
-			if log.Attrs[semconv.AttrDeviceName] != device {
+			if log.Attrs[string(semconv.DeviceNameKey)] != device {
 				continue
 			}
 			count++
-			if log.Event != semconv.LogPhoneCallRecord {
-				t.Errorf("%s event = %q, want %q", device, log.Event, semconv.LogPhoneCallRecord)
+			if log.Event != semconv.PolyphoneCallRecordEvent {
+				t.Errorf("%s event = %q, want %q", device, log.Event, semconv.PolyphoneCallRecordEvent)
 			}
-			for _, key := range []string{semconv.AttrDirection, semconv.AttrRemoteParty, semconv.AttrLine, semconv.AttrDurationSeconds, semconv.AttrDisposition, semconv.AttrStartedAt} {
+			for _, key := range []string{string(semconv.DirectionKey), string(semconv.RemotePartyKey), string(semconv.LineKey), string(semconv.DurationSecondsKey), string(semconv.DispositionKey), string(semconv.StartedAtKey)} {
 				if _, ok := log.Attrs[key]; !ok {
 					t.Errorf("%s log missing %s: %#v", device, key, log)
 				}
@@ -49,7 +49,7 @@ func TestCallLogsEmitRowsPerDevice(t *testing.T) {
 		if count != 5 {
 			t.Errorf("%s logs = %d, want 5", device, count)
 		}
-		assertMetric(t, recorder, semconv.MetricPhoneCallsTotal, 5, map[string]string{semconv.AttrDeviceName: device, semconv.AttrDirection: "placed"})
+		assertMetric(t, recorder, semconv.PolyphoneCallsName, 5, map[string]string{string(semconv.DeviceNameKey): device, string(semconv.DirectionKey): "placed"})
 	}
 }
 

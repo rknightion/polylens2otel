@@ -16,8 +16,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetrytest"
 )
 
@@ -70,7 +70,7 @@ func TestRunNamedSubscriptionEmitsDeviceAndSelfObservation(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("server did not receive the named subscription")
 	}
-	waitForMetric(t, recorder, semconv.MetricLensDeviceConnected)
+	waitForMetric(t, recorder, semconv.PolylensDeviceConnectedName)
 	cancel()
 	err := <-done
 	if err != nil {
@@ -82,16 +82,16 @@ func TestRunNamedSubscriptionEmitsDeviceAndSelfObservation(t *testing.T) {
 	if tokenCalls.Load() != 1 {
 		t.Fatalf("token source calls = %d, want 1", tokenCalls.Load())
 	}
-	if !recorder.HasMetric(semconv.MetricLensStreamConnected, nil, 1) {
+	if !recorder.HasMetric(semconv.PolylensStreamConnectedName, nil, 1) {
 		t.Fatal("missing connected stream metric")
 	}
-	if !recorder.HasMetric(semconv.MetricLensDeviceConnected, map[string]string{"device.id": "482567139733", "tenant.id": "00000000-0000-4000-8000-000000000001"}, 1) {
+	if !recorder.HasMetric(semconv.PolylensDeviceConnectedName, map[string]string{"device.id": "482567139733", "tenant.id": "00000000-0000-4000-8000-000000000001"}, 1) {
 		t.Fatal("missing device connection metric")
 	}
-	if !recorder.HasMetric(semconv.MetricStreamMessages, map[string]string{"tenant.id": "00000000-0000-4000-8000-000000000001"}, 1) {
+	if !recorder.HasMetric(semconv.StreamMessagesName, map[string]string{"tenant.id": "00000000-0000-4000-8000-000000000001"}, 1) {
 		t.Fatal("missing stream message counter")
 	}
-	if !recorder.HasMetric(semconv.MetricStreamLastMessageSeconds, map[string]string{"tenant.id": "00000000-0000-4000-8000-000000000001"}, 0) {
+	if !recorder.HasMetric(semconv.StreamLastMessageSecondsName, map[string]string{"tenant.id": "00000000-0000-4000-8000-000000000001"}, 0) {
 		t.Fatal("missing stream last-message observation")
 	}
 }
@@ -137,7 +137,7 @@ func TestRunReconnectsAfterConnectionCloses(t *testing.T) {
 	if connections.Load() < 2 {
 		t.Fatalf("connections = %d, want at least 2", connections.Load())
 	}
-	if !recorder.HasMetric(semconv.MetricStreamReconnects, nil, 1) {
+	if !recorder.HasMetric(semconv.StreamReconnectsName, nil, 1) {
 		t.Fatal("missing reconnect counter")
 	}
 }
@@ -221,7 +221,7 @@ type cancelDuringReconnectEmitter struct {
 }
 
 func (e *cancelDuringReconnectEmitter) Counter(ctx context.Context, name string, value float64, attrs ...telemetry.Attr) error {
-	if name != semconv.MetricStreamReconnects {
+	if name != semconv.StreamReconnectsName {
 		return e.Emitter.Counter(ctx, name, value, attrs...)
 	}
 	e.reconnecting <- struct{}{}

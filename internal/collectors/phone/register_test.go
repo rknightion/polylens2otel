@@ -13,8 +13,8 @@ import (
 	"github.com/rknightion/polylens2otel/internal/collector"
 	"github.com/rknightion/polylens2otel/internal/config"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetrytest"
 )
 
@@ -39,21 +39,21 @@ func TestCollectorsEmitDegradedAndAPIDisabledFixturesPerInstance(t *testing.T) {
 		t.Fatalf("collect phone config: %v", err)
 	}
 
-	assertMetric(t, recorder, semconv.MetricPhoneAPIState, 1, map[string]string{semconv.AttrTenantID: "tenant-a", semconv.AttrDeviceName: "deskie", semconv.AttrState: string(phoneclient.StateOK)})
-	assertMetric(t, recorder, semconv.MetricPhoneAPIState, 1, map[string]string{semconv.AttrDeviceName: "extra", semconv.AttrState: string(phoneclient.StateAPIDisabled)})
+	assertMetric(t, recorder, semconv.PolyphoneAPIStateName, 1, map[string]string{string(semconv.TenantIDKey): "tenant-a", string(semconv.DeviceNameKey): "deskie", string(semconv.StateKey): string(phoneclient.StateOK)})
+	assertMetric(t, recorder, semconv.PolyphoneAPIStateName, 1, map[string]string{string(semconv.DeviceNameKey): "extra", string(semconv.StateKey): string(phoneclient.StateAPIDisabled)})
 	assertAPIStateEnum(t, recorder, "deskie", phoneclient.StateOK)
 	assertAPIStateEnum(t, recorder, "extra", phoneclient.StateAPIDisabled)
-	assertMetric(t, recorder, semconv.MetricPhoneUptimeSeconds, 8760, map[string]string{semconv.AttrDeviceName: "deskie"})
-	assertMetric(t, recorder, semconv.MetricPhoneNetworkPackets, 174384, map[string]string{semconv.AttrDeviceName: "deskie", semconv.AttrDirection: "rx"})
-	assertMetric(t, recorder, semconv.MetricPhoneNetworkPackets, 3624, map[string]string{semconv.AttrDeviceName: "deskie", semconv.AttrDirection: "tx"})
-	assertMetric(t, recorder, semconv.MetricPhoneLinesTotal, 1, map[string]string{semconv.AttrDeviceName: "deskie"})
-	assertMetric(t, recorder, semconv.MetricPhoneLineRegistered, 0, map[string]string{semconv.AttrDeviceName: "deskie", semconv.AttrLine: "1", semconv.AttrLabel: "Edge E350", semconv.AttrSIPAddress: "EdgeE350"})
+	assertMetric(t, recorder, semconv.PolyphoneUptimeSecondsName, 8760, map[string]string{string(semconv.DeviceNameKey): "deskie"})
+	assertMetric(t, recorder, semconv.PolyphoneNetworkPacketsName, 174384, map[string]string{string(semconv.DeviceNameKey): "deskie", string(semconv.DirectionKey): "rx"})
+	assertMetric(t, recorder, semconv.PolyphoneNetworkPacketsName, 3624, map[string]string{string(semconv.DeviceNameKey): "deskie", string(semconv.DirectionKey): "tx"})
+	assertMetric(t, recorder, semconv.PolyphoneLinesTotalName, 1, map[string]string{string(semconv.DeviceNameKey): "deskie"})
+	assertMetric(t, recorder, semconv.PolyphoneLineRegisteredName, 0, map[string]string{string(semconv.DeviceNameKey): "deskie", string(semconv.LineKey): "1", string(semconv.LabelKey): "Edge E350", string(semconv.SIPAddressKey): "EdgeE350"})
 	for _, name := range ConfigAllowlist {
-		assertMetric(t, recorder, semconv.MetricPhoneConfigParamSource, 1, map[string]string{semconv.AttrDeviceName: "deskie", semconv.AttrParam: name, semconv.AttrSource: deskie.config[name].Source})
+		assertMetric(t, recorder, semconv.PolyphoneConfigParamSourceName, 1, map[string]string{string(semconv.DeviceNameKey): "deskie", string(semconv.ParamKey): name, string(semconv.SourceKey): deskie.config[name].Source})
 	}
 
 	for _, metric := range recorder.Metrics() {
-		if metric.Attrs[semconv.AttrDeviceName] == "extra" && metric.Name != semconv.MetricPhoneAPIState {
+		if metric.Attrs[string(semconv.DeviceNameKey)] == "extra" && metric.Name != semconv.PolyphoneAPIStateName {
 			t.Fatalf("extra API-off fixture emitted %s: %#v", metric.Name, metric)
 		}
 	}
@@ -109,9 +109,9 @@ func TestCollectorsEmitHealthyFixturesPerInstance(t *testing.T) {
 			t.Fatalf("%s logical SIP registrations = %d, want 2", instance.name, got)
 		}
 		assertAPIStateEnum(t, recorder, instance.name, phoneclient.StateOK)
-		assertMetric(t, recorder, semconv.MetricPhoneUptimeSeconds, instance.uptime, map[string]string{semconv.AttrDeviceName: instance.name})
-		assertMetric(t, recorder, semconv.MetricPhoneNetworkPackets, instance.rxPackets, map[string]string{semconv.AttrDeviceName: instance.name, semconv.AttrDirection: "rx"})
-		assertMetric(t, recorder, semconv.MetricPhoneNetworkPackets, instance.txPackets, map[string]string{semconv.AttrDeviceName: instance.name, semconv.AttrDirection: "tx"})
+		assertMetric(t, recorder, semconv.PolyphoneUptimeSecondsName, instance.uptime, map[string]string{string(semconv.DeviceNameKey): instance.name})
+		assertMetric(t, recorder, semconv.PolyphoneNetworkPacketsName, instance.rxPackets, map[string]string{string(semconv.DeviceNameKey): instance.name, string(semconv.DirectionKey): "rx"})
+		assertMetric(t, recorder, semconv.PolyphoneNetworkPacketsName, instance.txPackets, map[string]string{string(semconv.DeviceNameKey): instance.name, string(semconv.DirectionKey): "tx"})
 		for line := 1; line <= 4; line++ {
 			lineNumber := strconv.Itoa(line)
 			registration := 1
@@ -119,18 +119,18 @@ func TestCollectorsEmitHealthyFixturesPerInstance(t *testing.T) {
 				registration = 2
 			}
 			registrationNumber := strconv.Itoa(registration)
-			assertMetric(t, recorder, semconv.MetricPhoneLineRegistered, 1, map[string]string{
-				semconv.AttrDeviceName: instance.name,
-				semconv.AttrLine:       lineNumber,
-				semconv.AttrLabel:      "Line " + registrationNumber,
-				semconv.AttrSIPAddress: "line-" + registrationNumber + "@example.test",
+			assertMetric(t, recorder, semconv.PolyphoneLineRegisteredName, 1, map[string]string{
+				string(semconv.DeviceNameKey): instance.name,
+				string(semconv.LineKey):       lineNumber,
+				string(semconv.LabelKey):      "Line " + registrationNumber,
+				string(semconv.SIPAddressKey): "line-" + registrationNumber + "@example.test",
 			})
 		}
 		for _, name := range ConfigAllowlist {
-			assertMetric(t, recorder, semconv.MetricPhoneConfigParamSource, 1, map[string]string{
-				semconv.AttrDeviceName: instance.name,
-				semconv.AttrParam:      name,
-				semconv.AttrSource:     fixtures[instance.name].config[name].Source,
+			assertMetric(t, recorder, semconv.PolyphoneConfigParamSourceName, 1, map[string]string{
+				string(semconv.DeviceNameKey): instance.name,
+				string(semconv.ParamKey):      name,
+				string(semconv.SourceKey):     fixtures[instance.name].config[name].Source,
 			})
 		}
 	}
@@ -170,8 +170,8 @@ func TestLinesCountsOneLogicalRegistrationFromDuplicateAPIRecords(t *testing.T) 
 		t.Fatalf("collect phone lines: %v", err)
 	}
 
-	assertMetric(t, recorder, semconv.MetricPhoneLinesTotal, 1, map[string]string{semconv.AttrDeviceName: "deskie"})
-	assertMetric(t, recorder, semconv.MetricPhoneLineRegistered, 1, map[string]string{semconv.AttrDeviceName: "deskie", semconv.AttrLine: "1", semconv.AttrLabel: "desk", semconv.AttrSIPAddress: "sip.example.test"})
+	assertMetric(t, recorder, semconv.PolyphoneLinesTotalName, 1, map[string]string{string(semconv.DeviceNameKey): "deskie"})
+	assertMetric(t, recorder, semconv.PolyphoneLineRegisteredName, 1, map[string]string{string(semconv.DeviceNameKey): "deskie", string(semconv.LineKey): "1", string(semconv.LabelKey): "desk", string(semconv.SIPAddressKey): "sip.example.test"})
 	if len(recorder.Metrics()) != 2 {
 		t.Fatalf("metrics = %#v; want one lines_total and one logical line", recorder.Metrics())
 	}
@@ -261,7 +261,7 @@ func TestRegisterConfigCollectorUsesConfiguredParamAllowlist(t *testing.T) {
 		t.Fatalf("config param metrics = %#v; want exactly %d", metrics, len(params))
 	}
 	for _, name := range params {
-		assertMetric(t, recorder, semconv.MetricPhoneConfigParamSource, 1, map[string]string{semconv.AttrParam: name})
+		assertMetric(t, recorder, semconv.PolyphoneConfigParamSourceName, 1, map[string]string{string(semconv.ParamKey): name})
 	}
 }
 
@@ -379,9 +379,9 @@ func assertAPIStateEnum(t *testing.T, recorder *telemetrytest.Recorder, device s
 		if state == current {
 			want = 1
 		}
-		assertMetric(t, recorder, semconv.MetricPhoneAPIState, want, map[string]string{
-			semconv.AttrDeviceName: device,
-			semconv.AttrState:      string(state),
+		assertMetric(t, recorder, semconv.PolyphoneAPIStateName, want, map[string]string{
+			string(semconv.DeviceNameKey): device,
+			string(semconv.StateKey):      string(state),
 		})
 	}
 }

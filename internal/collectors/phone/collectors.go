@@ -10,8 +10,8 @@ import (
 
 	"github.com/rknightion/polylens2otel/internal/collector"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
 const (
@@ -84,7 +84,7 @@ func (c statusCollector) Collect(ctx context.Context, emitter telemetry.Emitter)
 			if candidate == state {
 				value = 1
 			}
-			if err := emitGauge(ctx, targetEmitter(emitter, target), semconv.MetricPhoneAPIState, value, telemetry.Attr{Key: semconv.AttrState, Value: string(candidate)}); err != nil {
+			if err := emitGauge(ctx, targetEmitter(emitter, target), semconv.PolyphoneAPIStateName, value, telemetry.Attr{Key: string(semconv.StateKey), Value: string(candidate)}); err != nil {
 				return err
 			}
 		}
@@ -108,13 +108,13 @@ func (c statusCollector) Collect(ctx context.Context, emitter telemetry.Emitter)
 			return fmt.Errorf("phone %s transmitted packet count: %w", target.Device.ID, err)
 		}
 		deviceEmitter := targetEmitter(emitter, target)
-		if err := emitGauge(ctx, deviceEmitter, semconv.MetricPhoneUptimeSeconds, uptime); err != nil {
+		if err := emitGauge(ctx, deviceEmitter, semconv.PolyphoneUptimeSecondsName, uptime); err != nil {
 			return err
 		}
-		if err := deviceEmitter.Counter(ctx, semconv.MetricPhoneNetworkPackets, rx, telemetry.Attr{Key: semconv.AttrDirection, Value: "rx"}); err != nil {
+		if err := deviceEmitter.Counter(ctx, semconv.PolyphoneNetworkPacketsName, rx, telemetry.Attr{Key: string(semconv.DirectionKey), Value: "rx"}); err != nil {
 			return err
 		}
-		if err := deviceEmitter.Counter(ctx, semconv.MetricPhoneNetworkPackets, tx, telemetry.Attr{Key: semconv.AttrDirection, Value: "tx"}); err != nil {
+		if err := deviceEmitter.Counter(ctx, semconv.PolyphoneNetworkPacketsName, tx, telemetry.Attr{Key: string(semconv.DirectionKey), Value: "tx"}); err != nil {
 			return err
 		}
 	}
@@ -140,7 +140,7 @@ func (c linesCollector) Collect(ctx context.Context, emitter telemetry.Emitter) 
 		}
 		lines = uniqueLines(lines)
 		deviceEmitter := targetEmitter(emitter, target)
-		if err := emitGauge(ctx, deviceEmitter, semconv.MetricPhoneLinesTotal, float64(len(lines))); err != nil {
+		if err := emitGauge(ctx, deviceEmitter, semconv.PolyphoneLinesTotalName, float64(len(lines))); err != nil {
 			return err
 		}
 		for _, line := range lines {
@@ -148,10 +148,10 @@ func (c linesCollector) Collect(ctx context.Context, emitter telemetry.Emitter) 
 			if strings.EqualFold(line.RegistrationStatus, "registered") {
 				registered = 1
 			}
-			if err := emitGauge(ctx, deviceEmitter, semconv.MetricPhoneLineRegistered, registered,
-				telemetry.Attr{Key: semconv.AttrLine, Value: line.LineNumber},
-				telemetry.Attr{Key: semconv.AttrLabel, Value: line.Label},
-				telemetry.Attr{Key: semconv.AttrSIPAddress, Value: line.SIPAddress},
+			if err := emitGauge(ctx, deviceEmitter, semconv.PolyphoneLineRegisteredName, registered,
+				telemetry.Attr{Key: string(semconv.LineKey), Value: line.LineNumber},
+				telemetry.Attr{Key: string(semconv.LabelKey), Value: line.Label},
+				telemetry.Attr{Key: string(semconv.SIPAddressKey), Value: line.SIPAddress},
 			); err != nil {
 				return err
 			}
@@ -209,9 +209,9 @@ func (c configCollector) Collect(ctx context.Context, emitter telemetry.Emitter)
 			if !ok {
 				return fmt.Errorf("phone %s config get omitted parameter %q", target.Device.ID, name)
 			}
-			if err := emitGauge(ctx, deviceEmitter, semconv.MetricPhoneConfigParamSource, 1,
-				telemetry.Attr{Key: semconv.AttrParam, Value: name},
-				telemetry.Attr{Key: semconv.AttrSource, Value: param.Source},
+			if err := emitGauge(ctx, deviceEmitter, semconv.PolyphoneConfigParamSourceName, 1,
+				telemetry.Attr{Key: string(semconv.ParamKey), Value: name},
+				telemetry.Attr{Key: string(semconv.SourceKey), Value: param.Source},
 			); err != nil {
 				return err
 			}

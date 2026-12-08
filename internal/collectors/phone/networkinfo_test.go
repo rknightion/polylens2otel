@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetrytest"
 )
 
@@ -24,18 +24,18 @@ func TestNetworkInfoEmitsGaugeForEachDeviceFixture(t *testing.T) {
 			name: "deskie",
 			info: loadNetworkInfoFixture(t, "wave3_deskie_network_info.json"),
 			attrs: map[string]string{
-				semconv.AttrDHCPEnabled: "enabled", semconv.AttrDHCPServer: "192.0.2.254",
-				semconv.AttrDefaultGateway: "192.0.2.254", semconv.AttrSubnetMask: "255.255.255.0",
-				semconv.AttrBootServerOption: "160",
+				string(semconv.DHCPEnabledKey): "enabled", string(semconv.DHCPServerKey): "192.0.2.254",
+				string(semconv.DefaultGatewayKey): "192.0.2.254", string(semconv.SubnetMaskKey): "255.255.255.0",
+				string(semconv.BootServerOptionKey): "160",
 			},
 		},
 		{
 			name: "extra",
 			info: loadNetworkInfoFixture(t, "wave3_extra_network_info.json"),
 			attrs: map[string]string{
-				semconv.AttrDHCPEnabled: "enabled", semconv.AttrDHCPServer: "198.51.100.254",
-				semconv.AttrDefaultGateway: "198.51.100.254", semconv.AttrSubnetMask: "255.255.255.0",
-				semconv.AttrBootServerOption: "160",
+				string(semconv.DHCPEnabledKey): "enabled", string(semconv.DHCPServerKey): "198.51.100.254",
+				string(semconv.DefaultGatewayKey): "198.51.100.254", string(semconv.SubnetMaskKey): "255.255.255.0",
+				string(semconv.BootServerOptionKey): "160",
 			},
 		},
 	} {
@@ -53,7 +53,7 @@ func TestNetworkInfoEmitsGaugeForEachDeviceFixture(t *testing.T) {
 				t.Fatalf("collect network info: %v", err)
 			}
 
-			assertMetric(t, recorder, semconv.MetricPhoneNetworkInfo, 1, tc.attrs)
+			assertMetric(t, recorder, semconv.PolyphoneNetworkInfoName, 1, tc.attrs)
 			assertOnlyNetworkInfoLabels(t, recorder)
 		})
 	}
@@ -72,9 +72,9 @@ func TestNetworkInfoEmitsEmptyLabelsForMissingPayloadFields(t *testing.T) {
 	if err := collector.Collect(context.Background(), recorder.Emitter()); err != nil {
 		t.Fatalf("collect network info: %v", err)
 	}
-	assertMetric(t, recorder, semconv.MetricPhoneNetworkInfo, 1, map[string]string{
-		semconv.AttrDHCPEnabled: "", semconv.AttrDHCPServer: "", semconv.AttrDefaultGateway: "",
-		semconv.AttrSubnetMask: "", semconv.AttrBootServerOption: "",
+	assertMetric(t, recorder, semconv.PolyphoneNetworkInfoName, 1, map[string]string{
+		string(semconv.DHCPEnabledKey): "", string(semconv.DHCPServerKey): "", string(semconv.DefaultGatewayKey): "",
+		string(semconv.SubnetMaskKey): "", string(semconv.BootServerOptionKey): "",
 	})
 	assertOnlyNetworkInfoLabels(t, recorder)
 }
@@ -87,9 +87,9 @@ func assertOnlyNetworkInfoLabels(t *testing.T, recorder *telemetrytest.Recorder)
 	}
 	for key := range metrics[0].Attrs {
 		switch key {
-		case semconv.AttrDeviceID, semconv.AttrDeviceName,
-			semconv.AttrDHCPEnabled, semconv.AttrDHCPServer, semconv.AttrDefaultGateway,
-			semconv.AttrSubnetMask, semconv.AttrBootServerOption:
+		case string(semconv.DeviceIDKey), string(semconv.DeviceNameKey),
+			string(semconv.DHCPEnabledKey), string(semconv.DHCPServerKey), string(semconv.DefaultGatewayKey),
+			string(semconv.SubnetMaskKey), string(semconv.BootServerOptionKey):
 		default:
 			t.Fatalf("unexpected network info label %q in %#v", key, metrics[0].Attrs)
 		}

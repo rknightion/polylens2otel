@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
 const collectorID = "lens.cdr"
@@ -104,7 +104,7 @@ func (c *Collector) Collect(ctx context.Context, emitter telemetry.Emitter) erro
 			return fmt.Errorf("query Lens CDRs: %w", err)
 		}
 		for _, edge := range response.MeetingRecordLists.Edges {
-			_ = tenantEmitter.Counter(ctx, semconv.MetricIngestSourceRecords, 1, telemetry.Attr{Key: semconv.AttrCollectorID, Value: collectorID})
+			_ = tenantEmitter.Counter(ctx, semconv.IngestSourceRecordsName, 1, telemetry.Attr{Key: string(semconv.CollectorIDKey), Value: collectorID})
 			start, end, ok := eventTimes(edge.Node)
 			if !ok {
 				continue
@@ -119,17 +119,17 @@ func (c *Collector) Collect(ctx context.Context, emitter telemetry.Emitter) erro
 			}
 			duration := end.Sub(start).Seconds()
 			attrs := []telemetry.Attr{
-				{Key: semconv.AttrDeviceID, Value: edge.Node.DeviceID},
-				{Key: semconv.AttrDeviceMAC, Value: edge.Node.MAC},
-				{Key: semconv.AttrDeviceModel, Value: edge.Node.HardwareModel},
-				{Key: semconv.AttrNetHostIP, Value: edge.Node.IPAddress},
-				{Key: semconv.AttrDirection, Value: edge.Node.CallDirection},
-				{Key: semconv.AttrDurationSeconds, Value: strconv.FormatFloat(duration, 'f', -1, 64)},
+				{Key: string(semconv.DeviceIDKey), Value: edge.Node.DeviceID},
+				{Key: string(semconv.DeviceMACKey), Value: edge.Node.MAC},
+				{Key: string(semconv.DeviceModelKey), Value: edge.Node.HardwareModel},
+				{Key: string(semconv.NetHostIPKey), Value: edge.Node.IPAddress},
+				{Key: string(semconv.DirectionKey), Value: edge.Node.CallDirection},
+				{Key: string(semconv.DurationSecondsKey), Value: strconv.FormatFloat(duration, 'f', -1, 64)},
 			}
-			if err := tenantEmitter.LogEvent(ctx, semconv.EventLensCDR, string(body), start, nonEmpty(attrs)...); err != nil {
+			if err := tenantEmitter.LogEvent(ctx, semconv.PolylensCDREvent, string(body), start, nonEmpty(attrs)...); err != nil {
 				return fmt.Errorf("emit CDR log: %w", err)
 			}
-			_ = tenantEmitter.Counter(ctx, semconv.MetricIngestEmittedPoints, 1, telemetry.Attr{Key: semconv.AttrCollectorID, Value: collectorID})
+			_ = tenantEmitter.Counter(ctx, semconv.IngestEmittedPointsName, 1, telemetry.Attr{Key: string(semconv.CollectorIDKey), Value: collectorID})
 			advanceWatermark(&wm, key, start)
 			seen[key] = struct{}{}
 		}
@@ -143,7 +143,7 @@ func (c *Collector) Collect(ctx context.Context, emitter telemetry.Emitter) erro
 		after = page.EndCursor
 	}
 	if err := c.saveWatermark(wm); err != nil {
-		_ = tenantEmitter.Counter(ctx, semconv.MetricCheckpointPersistErrors, 1, telemetry.Attr{Key: semconv.AttrCollectorID, Value: collectorID})
+		_ = tenantEmitter.Counter(ctx, semconv.CheckpointPersistErrorsName, 1, telemetry.Attr{Key: string(semconv.CollectorIDKey), Value: collectorID})
 		return fmt.Errorf("persist CDR watermark: %w", err)
 	}
 	return nil

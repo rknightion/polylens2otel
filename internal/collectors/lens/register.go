@@ -9,8 +9,8 @@ import (
 	"github.com/rknightion/polylens2otel/internal/collector"
 	"github.com/rknightion/polylens2otel/internal/config"
 	"github.com/rknightion/polylens2otel/internal/lensclient"
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
 const (
@@ -107,18 +107,18 @@ func (c *devicesCollector) Collect(ctx context.Context, emitter telemetry.Emitte
 		if entry.device.Connected {
 			connected = 1
 		}
-		if err := deviceEmitter.Gauge(ctx, semconv.MetricLensDeviceConnected, connected); err != nil {
+		if err := deviceEmitter.Gauge(ctx, semconv.PolylensDeviceConnectedName, connected); err != nil {
 			return err
 		}
-		if err := c.emitAge(ctx, deviceEmitter, semconv.MetricLensDeviceLastDetectedSeconds, entry.device.LastDetected); err != nil {
+		if err := c.emitAge(ctx, deviceEmitter, semconv.PolylensDeviceLastDetectedSecondsName, entry.device.LastDetected); err != nil {
 			return err
 		}
-		if err := c.emitAge(ctx, deviceEmitter, semconv.MetricLensDeviceLastConfigRequestSeconds, entry.device.LastConfigRequestDate); err != nil {
+		if err := c.emitAge(ctx, deviceEmitter, semconv.PolylensDeviceLastConfigRequestSecondsName, entry.device.LastConfigRequestDate); err != nil {
 			return err
 		}
-		if err := deviceEmitter.Gauge(ctx, semconv.MetricLensDeviceFirmwareInfo, 1,
-			telemetry.Attr{Key: semconv.AttrVersion, Value: entry.device.SoftwareVersion},
-			telemetry.Attr{Key: semconv.AttrBuild, Value: entry.device.SoftwareBuild},
+		if err := deviceEmitter.Gauge(ctx, semconv.PolylensDeviceFirmwareInfoName, 1,
+			telemetry.Attr{Key: string(semconv.VersionKey), Value: entry.device.SoftwareVersion},
+			telemetry.Attr{Key: string(semconv.BuildKey), Value: entry.device.SoftwareBuild},
 		); err != nil {
 			return err
 		}
@@ -154,7 +154,7 @@ func (c *activeCallsCollector) Collect(ctx context.Context, emitter telemetry.Em
 		}
 		deviceEmitter := withDevice(emitter.WithTenant(entry.tenantID), entry.device)
 		for state, count := range byState {
-			if err := deviceEmitter.Gauge(ctx, semconv.MetricLensDeviceActiveCalls, count, telemetry.Attr{Key: semconv.AttrState, Value: state}); err != nil {
+			if err := deviceEmitter.Gauge(ctx, semconv.PolylensDeviceActiveCallsName, count, telemetry.Attr{Key: string(semconv.StateKey), Value: state}); err != nil {
 				return err
 			}
 		}
@@ -176,7 +176,7 @@ func (c *firmwareCollector) Collect(ctx context.Context, emitter telemetry.Emitt
 		if entry.device.SoftwareVersion == firmware.Version {
 			current = 1
 		}
-		if err := withDevice(emitter.WithTenant(entry.tenantID), entry.device).Gauge(ctx, semconv.MetricLensDeviceFirmwareCurrent, current); err != nil {
+		if err := withDevice(emitter.WithTenant(entry.tenantID), entry.device).Gauge(ctx, semconv.PolylensDeviceFirmwareCurrentName, current); err != nil {
 			return err
 		}
 	}
@@ -202,7 +202,7 @@ func (c baseCollector) devices(ctx context.Context, emitter telemetry.Emitter) (
 		}
 	}
 	if len(devices) > c.maxDevices {
-		if err := emitter.Gauge(ctx, semconv.MetricAPIUnexpected, 1, telemetry.Attr{Key: semconv.AttrSource, Value: "lens"}); err != nil {
+		if err := emitter.Gauge(ctx, semconv.APIUnexpectedName, 1, telemetry.Attr{Key: string(semconv.SourceKey), Value: "lens"}); err != nil {
 			return nil, err
 		}
 		return nil, fmt.Errorf("lens device count %d exceeds cardinality.max_devices %d", len(devices), c.maxDevices)

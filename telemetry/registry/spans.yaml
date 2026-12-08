@@ -1,0 +1,89 @@
+groups:
+  - id: span.collector.lens.active_calls
+    type: span
+    span_kind: internal
+    stability: development
+    brief: "Scheduled collector run for lens.active_calls."
+    attributes:
+      - ref: collector.id
+        requirement_level: required
+  - id: span.collector.lens.cdr
+    type: span
+    span_kind: internal
+    stability: development
+    brief: "Scheduled collector run for lens.cdr."
+    attributes:
+      - ref: collector.id
+        requirement_level: required
+  - id: span.collector.lens.devices
+    type: span
+    span_kind: internal
+    stability: development
+    brief: "Scheduled collector run for lens.devices."
+    attributes:
+      - ref: collector.id
+        requirement_level: required
+  - id: span.collector.lens.firmware
+    type: span
+    span_kind: internal
+    stability: development
+    brief: "Scheduled collector run for lens.firmware."
+    attributes:
+      - ref: collector.id
+        requirement_level: required
+  - id: span.collector.phone.call_logs
+    type: span
+    span_kind: internal
+    stability: development
+    brief: "Scheduled collector run for phone.call_logs."
+    attributes:
+      - ref: collector.id
+        requirement_level: required
+  - id: span.collector.phone.config
+    type: span
+    span_kind: internal
+    stability: development
+    brief: "Scheduled collector run for phone.config."
+    attributes:
+      - ref: collector.id
+        requirement_level: required
+  - id: span.collector.phone.lines
+    type: span
+    span_kind: internal
+    stability: development
+    brief: "Scheduled collector run for phone.lines."
+    attributes:
+      - ref: collector.id
+        requirement_level: required
+  - id: span.collector.phone.network_info
+    type: span
+    span_kind: internal
+    stability: development
+    brief: "Scheduled collector run for phone.network_info."
+    attributes:
+      - ref: collector.id
+        requirement_level: required
+  - id: span.collector.phone.status
+    type: span
+    span_kind: internal
+    stability: development
+    brief: "Scheduled collector run for phone.status."
+    attributes:
+      - ref: collector.id
+        requirement_level: required
+  - id: span.collector.selfobs.internal
+    type: span
+    span_kind: internal
+    stability: development
+    brief: "Scheduled collector run for selfobs.internal."
+    attributes:
+      - ref: collector.id
+        requirement_level: required
+  - id: span.http.client.request
+    type: span
+    span_kind: client
+    stability: development
+    brief: "Outbound HTTP client request to Poly Lens or a Poly phone."
+    attributes:
+      - ref: source
+        requirement_level: required

@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
 const defaultPageSize = 10
@@ -167,11 +167,11 @@ func (c *Client) accessToken(ctx context.Context) (string, error) {
 	}
 	c.token, c.expiresAt = token.AccessToken, c.now().Add(time.Duration(token.ExpiresIn)*time.Second)
 	if c.cfg.Emitter != nil {
-		attrs := []telemetry.Attr{{Key: semconv.AttrSource, Value: "lens"}}
-		if err := c.cfg.Emitter.Counter(ctx, semconv.MetricAuthTokenRefresh, 1, attrs...); err != nil {
+		attrs := []telemetry.Attr{{Key: string(semconv.SourceKey), Value: "lens"}}
+		if err := c.cfg.Emitter.Counter(ctx, semconv.AuthTokenRefreshName, 1, attrs...); err != nil {
 			return "", fmt.Errorf("emit Lens token refresh: %w", err)
 		}
-		if err := c.cfg.Emitter.Gauge(ctx, semconv.MetricAuthTokenExpiresSeconds, float64(token.ExpiresIn), attrs...); err != nil {
+		if err := c.cfg.Emitter.Gauge(ctx, semconv.AuthTokenExpiresSecondsName, float64(token.ExpiresIn), attrs...); err != nil {
 			return "", fmt.Errorf("emit Lens token expiry: %w", err)
 		}
 	}

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rknightion/polylens2otel/internal/semconv"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
 type transportFunc func(*http.Request) (*http.Response, error)
@@ -52,8 +52,8 @@ func TestInstrumentHTTPTransportEmitsMetricsAndChildSpan(t *testing.T) {
 		statusCode int
 		counter    string
 	}{
-		{name: "4xx", statusCode: http.StatusTooManyRequests, counter: semconv.MetricHTTP4xx},
-		{name: "5xx", statusCode: http.StatusBadGateway, counter: semconv.MetricHTTP5xx},
+		{name: "4xx", statusCode: http.StatusTooManyRequests, counter: semconv.HTTP4xxName},
+		{name: "5xx", statusCode: http.StatusBadGateway, counter: semconv.HTTP5xxName},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			recorder := &instrumentRecorder{}
@@ -74,10 +74,10 @@ func TestInstrumentHTTPTransportEmitsMetricsAndChildSpan(t *testing.T) {
 			if !childContextSeen || recorder.spanStarts != 1 || recorder.spanEnds != 1 {
 				t.Fatalf("child span context=%t starts=%d ends=%d, want true/1/1", childContextSeen, recorder.spanStarts, recorder.spanEnds)
 			}
-			if !recorder.hasMetric(semconv.MetricHTTPClientRequestDuration, semconv.AttrSource, "lens") {
+			if !recorder.hasMetric(semconv.HTTPClientRequestDurationName, string(semconv.SourceKey), "lens") {
 				t.Fatal("missing request duration metric with source")
 			}
-			if !recorder.hasMetric(test.counter, semconv.AttrSource, "lens") {
+			if !recorder.hasMetric(test.counter, string(semconv.SourceKey), "lens") {
 				t.Fatalf("missing %s metric with source", test.counter)
 			}
 		})

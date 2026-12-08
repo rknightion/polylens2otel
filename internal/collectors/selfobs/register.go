@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/rknightion/polylens2otel/internal/collector"
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 	"github.com/rknightion/polylens2otel/internal/version"
 )
 
@@ -28,9 +28,9 @@ func Register(d collector.Deps) {
 func (c buildInfoCollector) ID() string              { return collectorID }
 func (c buildInfoCollector) Interval() time.Duration { return c.interval }
 func (buildInfoCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
-	return emitter.Gauge(ctx, semconv.MetricBuildInfo, 1,
-		telemetry.Attr{Key: semconv.AttrVersion, Value: version.Version},
-		telemetry.Attr{Key: semconv.AttrCommit, Value: version.Commit},
-		telemetry.Attr{Key: semconv.AttrDate, Value: version.BuildDate},
+	return emitter.Gauge(ctx, semconv.BuildInfoName, 1,
+		telemetry.Attr{Key: string(semconv.VersionKey), Value: version.Version},
+		telemetry.Attr{Key: string(semconv.CommitKey), Value: version.Commit},
+		telemetry.Attr{Key: string(semconv.DateKey), Value: version.BuildDate},
 	)
 }

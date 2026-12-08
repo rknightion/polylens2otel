@@ -11,7 +11,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/rknightion/polylens2otel/internal/semconv"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
 type otelEmitter struct {
@@ -82,7 +82,7 @@ func (e *otelEmitter) LogEvent(ctx context.Context, event, body string, ts time.
 	r.SetTimestamp(ts)
 	r.SetObservedTimestamp(time.Now())
 	r.SetBody(attribute.StringValue(body))
-	r.AddAttributes(attribute.String(semconv.AttrEventName, event))
+	r.AddAttributes(attribute.String(string(semconv.EventNameKey), event))
 	for _, a := range append(append([]Attr(nil), e.base...), attrs...) {
 		r.AddAttributes(attribute.String(a.Key, a.Value))
 	}
@@ -101,13 +101,13 @@ func (e *otelEmitter) StartSpan(ctx context.Context, name string, attrs ...Attr)
 }
 func (e *otelEmitter) WithTenant(id string) Emitter {
 	c := *e
-	c.base = append(append([]Attr(nil), e.base...), Attr{semconv.AttrTenantID, id})
+	c.base = append(append([]Attr(nil), e.base...), Attr{string(semconv.TenantIDKey), id})
 	return &c
 }
 func (e *otelEmitter) WithDevice(d Device) Emitter {
 	c := *e
 	c.base = append([]Attr(nil), e.base...)
-	for _, a := range []Attr{{semconv.AttrDeviceID, d.ID}, {semconv.AttrDeviceName, d.Name}, {semconv.AttrDeviceMAC, d.MAC}, {semconv.AttrDeviceModel, d.Model}, {semconv.AttrSiteName, d.Site}} {
+	for _, a := range []Attr{{string(semconv.DeviceIDKey), d.ID}, {string(semconv.DeviceNameKey), d.Name}, {string(semconv.DeviceMACKey), d.MAC}, {string(semconv.DeviceModelKey), d.Model}, {string(semconv.SiteNameKey), d.Site}} {
 		if a.Value != "" {
 			c.base = append(c.base, a)
 		}

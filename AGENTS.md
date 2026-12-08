@@ -109,7 +109,7 @@ is marked `[confirm]`. Run `just` with stdin from `/dev/null`.
 Cross a seam and two packages start disagreeing about the same name.
 
 - `internal/config` owns the complete koanf configuration surface.
-- `internal/semconv` owns every signal and attribute name. Nothing else declares one.
+- `internal/telemetry/semconv` (generated from `telemetry/registry/` via `just semconv`) owns every signal and attribute name. Nothing else declares one.
 - `internal/telemetry` is the only package that touches OTLP.
 - `internal/collector` owns registration and scheduling.
 - Each collector domain exposes `Register(collector.Deps)`. Adding a collector changes its own file

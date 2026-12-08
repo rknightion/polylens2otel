@@ -1,5 +1,7 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
+import 'semconv.just'
+
 tools_dir := justfile_directory() / ".tools"
 export PATH := tools_dir + ":" + env_var("PATH")
 

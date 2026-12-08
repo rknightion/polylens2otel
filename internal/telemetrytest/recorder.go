@@ -5,8 +5,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rknightion/polylens2otel/internal/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
 type Metric struct {
@@ -61,19 +61,19 @@ func (r *Recorder) StartSpan(ctx context.Context, _ string, _ ...telemetry.Attr)
 }
 func (r *Recorder) WithTenant(id string) telemetry.Emitter {
 	c := *r
-	c.base = append(append([]telemetry.Attr(nil), r.base...), telemetry.Attr{Key: semconv.AttrTenantID, Value: id})
+	c.base = append(append([]telemetry.Attr(nil), r.base...), telemetry.Attr{Key: string(semconv.TenantIDKey), Value: id})
 	return &c
 }
 func (r *Recorder) WithDevice(d telemetry.Device) telemetry.Emitter {
 	c := *r
 	c.base = append([]telemetry.Attr(nil), r.base...)
 	for _, a := range []telemetry.Attr{
-		{Key: semconv.AttrDeviceID, Value: d.ID},
-		{Key: semconv.AttrDeviceName, Value: d.Name},
-		{Key: semconv.AttrDeviceMAC, Value: d.MAC},
-		{Key: semconv.AttrDeviceModel, Value: d.Model},
-		{Key: semconv.AttrSiteName, Value: d.Site},
-		{Key: semconv.AttrNetHostIP, Value: d.IP},
+		{Key: string(semconv.DeviceIDKey), Value: d.ID},
+		{Key: string(semconv.DeviceNameKey), Value: d.Name},
+		{Key: string(semconv.DeviceMACKey), Value: d.MAC},
+		{Key: string(semconv.DeviceModelKey), Value: d.Model},
+		{Key: string(semconv.SiteNameKey), Value: d.Site},
+		{Key: string(semconv.NetHostIPKey), Value: d.IP},
 	} {
 		if a.Value != "" {
 			c.base = append(c.base, a)

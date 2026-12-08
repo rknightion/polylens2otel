@@ -11,7 +11,7 @@ import (
 	"github.com/rknightion/polylens2otel/internal/collector"
 	"github.com/rknightion/polylens2otel/internal/config"
 	"github.com/rknightion/polylens2otel/internal/lensclient"
-	"github.com/rknightion/polylens2otel/internal/semconv"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetrytest"
 )
 
@@ -38,27 +38,27 @@ func TestRegisterEmitsFixtureDeviceMetrics(t *testing.T) {
 	}
 
 	common := map[string]string{
-		semconv.AttrTenantID:    "tenant-a",
-		semconv.AttrDeviceID:    "482567139733",
-		semconv.AttrDeviceName:  "deskie",
-		semconv.AttrDeviceMAC:   "48:25:67:13:97:33",
-		semconv.AttrDeviceModel: "Edge E350",
-		semconv.AttrSiteName:    "Home",
-		semconv.AttrNetHostIP:   "192.0.2.139",
+		string(semconv.TenantIDKey):    "tenant-a",
+		string(semconv.DeviceIDKey):    "482567139733",
+		string(semconv.DeviceNameKey):  "deskie",
+		string(semconv.DeviceMACKey):   "48:25:67:13:97:33",
+		string(semconv.DeviceModelKey): "Edge E350",
+		string(semconv.SiteNameKey):    "Home",
+		string(semconv.NetHostIPKey):   "192.0.2.139",
 	}
-	if !recorder.HasMetric(semconv.MetricLensDeviceConnected, common, 1) {
+	if !recorder.HasMetric(semconv.PolylensDeviceConnectedName, common, 1) {
 		t.Fatal("missing connected metric for fixture device")
 	}
-	if !recorder.HasMetric(semconv.MetricLensDeviceLastDetectedSeconds, common, 75.331) {
+	if !recorder.HasMetric(semconv.PolylensDeviceLastDetectedSecondsName, common, 75.331) {
 		t.Fatal("missing last_detected age metric for fixture device")
 	}
-	if !recorder.HasMetric(semconv.MetricLensDeviceLastConfigRequestSeconds, common, 60) {
+	if !recorder.HasMetric(semconv.PolylensDeviceLastConfigRequestSecondsName, common, 60) {
 		t.Fatal("missing last_config_request age metric for fixture device")
 	}
 	infoAttrs := copyAttrs(common)
-	infoAttrs[semconv.AttrVersion] = "8.6.0.1321"
-	infoAttrs[semconv.AttrBuild] = "1321"
-	if !recorder.HasMetric(semconv.MetricLensDeviceFirmwareInfo, infoAttrs, 1) {
+	infoAttrs[string(semconv.VersionKey)] = "8.6.0.1321"
+	infoAttrs[string(semconv.BuildKey)] = "1321"
+	if !recorder.HasMetric(semconv.PolylensDeviceFirmwareInfoName, infoAttrs, 1) {
 		t.Fatal("missing firmware info metric for fixture device")
 	}
 }
@@ -71,9 +71,9 @@ func TestRegisterEmitsFirmwareCurrentFromFixture(t *testing.T) {
 	if err := collectorByID(t, registry, firmwareID).Collect(context.Background(), recorder.Emitter()); err != nil {
 		t.Fatalf("Collect() error = %v", err)
 	}
-	if !recorder.HasMetric(semconv.MetricLensDeviceFirmwareCurrent, map[string]string{
-		semconv.AttrTenantID: "tenant-a",
-		semconv.AttrDeviceID: "482567139733",
+	if !recorder.HasMetric(semconv.PolylensDeviceFirmwareCurrentName, map[string]string{
+		string(semconv.TenantIDKey): "tenant-a",
+		string(semconv.DeviceIDKey): "482567139733",
 	}, 1) {
 		t.Fatal("missing current firmware metric for matching fixture version")
 	}
@@ -88,10 +88,10 @@ func TestActiveCallsCollectorEmitsStateCount(t *testing.T) {
 	if err := collectorByID(t, registry, activeCallsID).Collect(context.Background(), recorder.Emitter()); err != nil {
 		t.Fatalf("Collect() error = %v", err)
 	}
-	if !recorder.HasMetric(semconv.MetricLensDeviceActiveCalls, map[string]string{
-		semconv.AttrTenantID: "tenant-a",
-		semconv.AttrDeviceID: "482567139733",
-		semconv.AttrState:    "connected",
+	if !recorder.HasMetric(semconv.PolylensDeviceActiveCallsName, map[string]string{
+		string(semconv.TenantIDKey): "tenant-a",
+		string(semconv.DeviceIDKey): "482567139733",
+		string(semconv.StateKey):    "connected",
 	}, 2) {
 		t.Fatal("missing active-call count by state")
 	}
@@ -106,7 +106,7 @@ func TestActiveCallsCollectorDoesNotInventStateForEmptyFixture(t *testing.T) {
 		t.Fatalf("Collect() error = %v", err)
 	}
 	for _, metric := range recorder.Metrics() {
-		if metric.Name == semconv.MetricLensDeviceActiveCalls {
+		if metric.Name == semconv.PolylensDeviceActiveCallsName {
 			t.Fatalf("empty active-calls fixture emitted %#v", metric)
 		}
 	}
@@ -124,7 +124,7 @@ func TestDevicesCollectorDropsInvalidEventTimestamp(t *testing.T) {
 		t.Fatalf("Collect() error = %v", err)
 	}
 	for _, metric := range recorder.Metrics() {
-		if metric.Name == semconv.MetricLensDeviceLastDetectedSeconds && metric.Attrs[semconv.AttrDeviceID] == "482567139733" {
+		if metric.Name == semconv.PolylensDeviceLastDetectedSecondsName && metric.Attrs[string(semconv.DeviceIDKey)] == "482567139733" {
 			t.Fatalf("invalid timestamp emitted %#v", metric)
 		}
 	}
@@ -171,7 +171,7 @@ func TestDevicesCollectorRejectsDeviceCountOverMax(t *testing.T) {
 	if err := collectorByID(t, registry, devicesID).Collect(context.Background(), recorder.Emitter()); err == nil {
 		t.Fatal("Collect() error = nil, want cardinality guard failure")
 	}
-	if !recorder.HasMetric(semconv.MetricAPIUnexpected, map[string]string{semconv.AttrSource: "lens"}, 1) {
+	if !recorder.HasMetric(semconv.APIUnexpectedName, map[string]string{string(semconv.SourceKey): "lens"}, 1) {
 		t.Fatal("missing api.unexpected metric for cardinality guard failure")
 	}
 }

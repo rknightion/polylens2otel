@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rknightion/polylens2otel/internal/semconv"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetrytest"
 )
 
@@ -74,11 +74,11 @@ func TestTokenRefreshEmitsLifecycleMetrics(t *testing.T) {
 	if _, err := c.AccessToken(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	attrs := map[string]string{semconv.AttrSource: "lens"}
-	if !recorder.HasMetric(semconv.MetricAuthTokenRefresh, attrs, 1) {
+	attrs := map[string]string{string(semconv.SourceKey): "lens"}
+	if !recorder.HasMetric(semconv.AuthTokenRefreshName, attrs, 1) {
 		t.Fatal("missing token refresh counter")
 	}
-	if !recorder.HasMetric(semconv.MetricAuthTokenExpiresSeconds, attrs, 86400) {
+	if !recorder.HasMetric(semconv.AuthTokenExpiresSecondsName, attrs, 86400) {
 		t.Fatal("missing token expiry gauge")
 	}
 }
