@@ -117,6 +117,26 @@ func TestProbeClassifiesDigest401AsAuthFailed(t *testing.T) {
 	}
 }
 
+func TestManagementURLEscapesAndRefusesTraversal(t *testing.T) {
+	client := newTestClient("https://phone.example", testMAC)
+	for endpoint, want := range map[string]string{
+		"device/info": "https://phone.example/api/v1/mgmt/device/info",
+		"config/get":  "https://phone.example/api/v1/mgmt/config/get",
+		"callLogs":    "https://phone.example/api/v1/mgmt/callLogs",
+		"a b?c":       "https://phone.example/api/v1/mgmt/a%20b%3Fc",
+	} {
+		got, err := client.managementURL(endpoint)
+		if err != nil || got.String() != want {
+			t.Errorf("managementURL(%q) = %v, %v; want %s", endpoint, got, err, want)
+		}
+	}
+	for _, endpoint := range []string{"../admin", "device/../../x", "./device", "", "device//info", "device/"} {
+		if got, err := client.managementURL(endpoint); err == nil {
+			t.Errorf("managementURL(%q) = %v; want error", endpoint, got)
+		}
+	}
+}
+
 func TestCertificateMismatchPreventsCredentialTransmission(t *testing.T) {
 	server, requests := digestServer(t, "482567000000", func(w http.ResponseWriter, r *http.Request) {
 		t.Fatal("HTTP request reached server after certificate identity mismatch")
