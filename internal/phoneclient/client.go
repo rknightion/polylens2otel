@@ -272,8 +272,24 @@ func (c *Client) authenticatedRequest(ctx context.Context, method, endpoint stri
 	return c.request(ctx, method, endpoint, body, true)
 }
 
+// managementURL joins endpoint onto the management path, escaping every
+// element and refusing empty or dot segments so it cannot leave that path.
+func (c *Client) managementURL(endpoint string) (*url.URL, error) {
+	joined := c.baseURL.JoinPath(managementPath)
+	for _, segment := range strings.Split(endpoint, "/") {
+		if segment == "" || segment == "." || segment == ".." {
+			return nil, fmt.Errorf("invalid phone management endpoint %q", endpoint)
+		}
+		joined = joined.JoinPath(url.PathEscape(segment))
+	}
+	return joined, nil
+}
+
 func (c *Client) request(ctx context.Context, method, endpoint string, body []byte, withDigest bool) (*http.Response, error) {
-	url := c.baseURL.JoinPath(managementPath, endpoint)
+	url, err := c.managementURL(endpoint)
+	if err != nil {
+		return nil, err
+	}
 	request, err := http.NewRequestWithContext(ctx, method, url.String(), bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("create phone request: %w", err)
