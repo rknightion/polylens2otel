@@ -6,7 +6,7 @@ tools_dir := justfile_directory() / ".tools"
 export PATH := tools_dir + ":" + env_var("PATH")
 
 # renovate: datasource=github-tags depName=golangci/golangci-lint
-golangci_lint_version := "v2.15.0"
+golangci_lint_version := "v2.16.0"
 # renovate: datasource=github-tags depName=golang/vuln
 govulncheck_version := "v1.10.0"
 # renovate: datasource=github-tags depName=norwoodj/helm-docs
