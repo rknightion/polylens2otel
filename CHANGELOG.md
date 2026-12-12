@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.1](https://github.com/rknightion/polylens2otel/compare/v0.4.0...v0.4.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** build with Go 1.27.5 for GO-2026-7052/7051/7038 ([#350](https://github.com/rknightion/polylens2otel/issues/350)) ([3fd2565](https://github.com/rknightion/polylens2otel/commit/3fd2565682acc8df27dfa48a34e7605e4361f695))
+* **deps:** update golangci-lint to v2.16.0 and escape the management endpoint path ([#334](https://github.com/rknightion/polylens2otel/issues/334)) ([aed3308](https://github.com/rknightion/polylens2otel/commit/aed33080add4a772c4d982f3213e35241168969c))
+* **deps:** update module github.com/coder/websocket to v1.8.16 ([#318](https://github.com/rknightion/polylens2otel/issues/318)) ([ae3679a](https://github.com/rknightion/polylens2otel/commit/ae3679a1308472b434075f03828cb4e5c7cc975b))
+
 ## [0.4.0](https://github.com/rknightion/polylens2otel/compare/v0.3.0...v0.4.0) (2026-12-03)
 
 
