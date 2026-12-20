@@ -10,7 +10,8 @@
       "extra-files": [
         {"type":"yaml","path":"charts/polylens2otel/Chart.yaml","jsonpath":"$.version"},
         {"type":"yaml","path":"charts/polylens2otel/Chart.yaml","jsonpath":"$.appVersion"},
-        {"type":"generic","path":"charts/polylens2otel/README.md"}
+        {"type":"generic","path":"charts/polylens2otel/README.md"},
+        {"type":"generic","path":"deploy/docker-compose.yaml"}
       ]
     }
   },

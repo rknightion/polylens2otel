@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/rknightion/polylens2otel)](https://github.com/rknightion/polylens2otel/releases)
 [![CI](https://github.com/rknightion/polylens2otel/actions/workflows/ci.yml/badge.svg)](https://github.com/rknightion/polylens2otel/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rknightion/polylens2otel/badge)](https://scorecard.dev/viewer/?uri=github.com/rknightion/polylens2otel)
-[![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-003f40)](LICENSE)
+[![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-003f40)](LICENSE)
 
 `polylens2otel` reads Poly Lens cloud (GraphQL and `deviceStream` WebSocket) and Poly Edge desk-phone REST state and exports OpenTelemetry metrics, call-record logs and traces to an OTLP endpoint such as Grafana Cloud or an OpenTelemetry Collector. It runs as a single Go process with no Prometheus scrape endpoint; its only listener is the loopback `/healthz` endpoint (default `127.0.0.1:9464`) for local `-healthcheck` probes.
 
@@ -75,4 +75,4 @@ Report a bug or ask for a change in [GitHub issues](https://github.com/rknightio
 
 ## Licence
 
-AGPL-3.0. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](LICENSE).
