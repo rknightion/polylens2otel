@@ -1,58 +1,77 @@
-# polylens2otel
+# polylens2otel - OpenTelemetry exporter for Poly Lens and Poly Edge phones
 
-`polylens2otel` reads Poly Lens and Poly Edge phone state and sends OpenTelemetry metrics, logs and traces to an OTLP endpoint. It is a single Go process with no Prometheus scrape endpoint; its only listener is the loopback `/healthz` endpoint (default `127.0.0.1:9464`) for local `-healthcheck` probes.
+[![Documentation](https://img.shields.io/badge/docs-m7kni.io-003f40)](https://m7kni.io/polylens2otel/)
+[![Release](https://img.shields.io/github/v/release/rknightion/polylens2otel)](https://github.com/rknightion/polylens2otel/releases)
+[![CI](https://github.com/rknightion/polylens2otel/actions/workflows/ci.yml/badge.svg)](https://github.com/rknightion/polylens2otel/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rknightion/polylens2otel/badge)](https://scorecard.dev/viewer/?uri=github.com/rknightion/polylens2otel)
+[![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-003f40)](LICENSE)
 
-The exporter is read-only. Lens GraphQL mutations are rejected before network I/O. Phone access is limited to documented GET endpoints plus the POST-only `config/get` reader.
+`polylens2otel` reads Poly Lens cloud (GraphQL and `deviceStream` WebSocket) and Poly Edge desk-phone REST state and exports OpenTelemetry metrics, call-record logs and traces to an OTLP endpoint such as Grafana Cloud or an OpenTelemetry Collector. It runs as a single Go process with no Prometheus scrape endpoint; its only listener is the loopback `/healthz` endpoint (default `127.0.0.1:9464`) for local `-healthcheck` probes.
+
+The exporter is read-only by construction. Lens GraphQL mutations are rejected before network I/O, and phone access is limited to documented GET endpoints plus the POST-only `config/get` reader after verifying each phone's TLS certificate CN against its Lens MAC address.
+
+```mermaid
+flowchart LR
+    Lens["Poly Lens Cloud (GraphQL + deviceStream WS)"] --> Exporter["polylens2otel (read-only Go binary)"]
+    Phones["Poly Edge phones (local REST, MAC CN verified)"] --> Exporter
+    Exporter --> State["Checkpoint store (/var/lib/polylens2otel)"]
+    Exporter --> OTLP["OTLP endpoint (Grafana Cloud or OTel Collector)"]
+    OTLP --> Backends["Metrics, CDR logs and traces"]
+```
+
+## Quick start
+
+Prebuilt binaries are published on [GitHub Releases](https://github.com/rknightion/polylens2otel/releases), signed multi-arch distroless container images on [GHCR](https://github.com/rknightion/polylens2otel/pkgs/container/polylens2otel) (`ghcr.io/rknightion/polylens2otel`), and the Helm chart as an [OCI package](https://github.com/rknightion/polylens2otel/pkgs/container/charts%2Fpolylens2otel).
+
+Supply non-secret settings in YAML and all credentials through `PL2O_` environment variables (double underscore for nesting):
+
+```sh
+just build
+cp config.example.yaml config.yaml
+bin/polylens2otel -config config.yaml
+```
+
+For container and Kubernetes deployments (all running as UID/GID 65532 with checkpoints persisted under `/var/lib/polylens2otel`):
+
+```sh
+docker compose -f deploy/docker-compose.yaml config
+helm lint charts/polylens2otel
+```
+
+See the [Documentation site](https://m7kni.io/polylens2otel/), [Getting started](docs/getting-started.md) and [Environment variables](docs/env-vars.md) for container `.env` setup, Helm `existingSecret` wiring and the complete generated configuration reference.
 
 ## What it reports
 
-- Lens connectivity, detection age, firmware and active-call counts
-- Phone API state, uptime, packet counters, line registration and selected configuration sources
-- CDR rows as OTLP logs
-- Collector, HTTP client, authentication, stream and checkpoint health
+| Source | Signals | Coverage | Reference |
+| --- | --- | --- | --- |
+| Poly Lens Cloud | Metrics, logs | Device connectivity, detection and config-request age, firmware compliance, active calls, `deviceStream` state and CDR rows as OTLP logs | [Signals](docs/signals.md) |
+| Poly Edge phones | Metrics, logs | API health enum, uptime, RX/TX packet counters, logical line registration, network info, allowlisted config sources and local call records | [Signals](docs/signals.md) |
+| Exporter | Metrics, logs, traces | Collector, HTTP client, auth, stream, checkpoint and build health, plus optional Pyroscope continuous profiling | [Telemetry](docs/telemetry.md) |
 
-Call-quality data is not available from the supported APIs. There are no MOS, jitter, loss, latency or codec metrics here.
+Call-quality data is not available from the supported APIs. There are no MOS, jitter, packet-loss, latency or codec metrics here - handset SIP voice quality belongs in a separate exporter such as [rfc6035-2otel](https://github.com/rknightion/rfc6035-2otel). The exporter also does not scan networks or open a syslog receiver; see [Comparison and omissions](docs/comparison.md) and [Security](docs/security.md).
+
+## Included artefacts
+
+- **Documentation:** [m7kni.io/polylens2otel](https://m7kni.io/polylens2otel/) (`docs/`)
+- **Container and Compose:** `Dockerfile`, [GHCR image](https://github.com/rknightion/polylens2otel/pkgs/container/polylens2otel) and [deploy/docker-compose.yaml](deploy/docker-compose.yaml)
+- **Helm chart:** [charts/polylens2otel](charts/polylens2otel) and [GHCR OCI chart](https://github.com/rknightion/polylens2otel/pkgs/container/charts%2Fpolylens2otel)
+- **Grafana assets:** generated dashboard at [dashboards/polylens2otel.json](dashboards/polylens2otel.json) and alert rules at [alerts/polylens2otel.yaml](alerts/polylens2otel.yaml)
 
 ## Build and check
 
 ```sh
 just build
 just check
-```
-
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) before running the
-checks. The Python version and locked tools are for the repository helpers only; the exporter
-still builds and runs without Python.
-
-`just build` embeds the resolved version, source commit, and UTC build date in
-the binary. `just image` passes the same three values into the image build;
-without explicit overrides they are derived from the local Git checkout and the
-current UTC time. Published release images carry the release version, the
-release commit, and their UTC build date. The mutable `:main` image is an edge
-build rather than a release image; use a release tag when deployment needs a
-fixed version.
-
-Run with a non-secret YAML file and credentials supplied through `PL2O_` environment variables:
-
-```sh
-bin/polylens2otel -config config.yaml
-```
-
-See [Getting started](docs/getting-started.md) for installation and [Environment variables](docs/env-vars.md) for the complete generated configuration reference.
-
-## Deployment
-
-The repository includes a production container, Helm chart and Compose reference. All three run as UID/GID 65532 and persist CDR checkpoints under `/var/lib/polylens2otel`.
-
-```sh
 just image
-helm lint charts/polylens2otel
-docker compose -f deploy/docker-compose.yaml config
 ```
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) before running the checks. The Python version and locked tools are for the repository helpers only; the exporter builds and runs without Python.
+
+`just build` embeds the resolved version, source commit and UTC build date in the binary. `just image` passes the same three values into the image build; without explicit overrides they are derived from the local Git checkout and the current UTC time. Published release images carry the release version, the release commit and their UTC build date. The mutable `:main` image is an edge build rather than a release image; use a release tag when deployment needs a fixed version.
 
 ## Reporting problems
 
-Report a bug or ask for a change in the [GitHub issues](https://github.com/rknightion/polylens2otel/issues). Security reports go through [SECURITY.md](SECURITY.md).
+Report a bug or ask for a change in [GitHub issues](https://github.com/rknightion/polylens2otel/issues). Security reports go through [SECURITY.md](SECURITY.md).
 
 ## Licence
 
