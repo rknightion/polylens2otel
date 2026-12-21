@@ -85,7 +85,7 @@ otlp:
   endpoint: ""
   # OTLP transport protocol; validation permits http or grpc.
   protocol: "http"
-  # Allow an insecure (plaintext) OTLP transport. An http:// endpoint is plaintext for the http protocol, and the http:// scheme also implies it for grpc.
+  # Allow an insecure (plaintext) OTLP transport. An http:// endpoint is plaintext for the http protocol, and the http:// scheme also implies it for grpc, except that grpc with Grafana Cloud credentials requires this to be true for plaintext.
   insecure: false
   # OTLP metric export interval.
   export_interval: 15s

@@ -71,6 +71,11 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 		if gerr != nil {
 			return nil, gerr
 		}
+		// With credentials configured, plaintext must be asked for by name
+		// and not only implied by the URL scheme.
+		if len(h) > 0 && grpcInsecure && !o.Insecure {
+			return nil, errors.New("an http:// OTLP gRPC endpoint with Grafana Cloud credentials requires otlp.insecure=true; use https:// for TLS")
+		}
 		base = grpcBase
 		mo := []otlpmetricgrpc.Option{otlpmetricgrpc.WithEndpoint(base), otlpmetricgrpc.WithHeaders(h)}
 		lo := []otlploggrpc.Option{otlploggrpc.WithEndpoint(base), otlploggrpc.WithHeaders(h)}
@@ -110,7 +115,8 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 // normaliseGRPCEndpoint prepares a gRPC endpoint. gRPC exporters take host:port
 // or a native gRPC target such as dns:///name:4317 or unix:///path, and those
 // pass through unchanged. Only http and https URLs are rewritten: the result is
-// the URL host, and an http scheme means plaintext so insecure need not be set.
+// the URL host, and an http scheme means plaintext. NewProviders additionally
+// requires insecure for that when credentials are configured.
 func normaliseGRPCEndpoint(endpoint string, insecure bool) (string, bool, error) {
 	scheme, _, found := strings.Cut(endpoint, "://")
 	if !found || (scheme != "http" && scheme != "https") {
