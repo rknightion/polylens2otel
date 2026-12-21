@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.5.0](https://github.com/rknightion/polylens2otel/compare/v0.4.0...v0.5.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* tighten HTTP redirect and OTLP transport handling ([#418](https://github.com/rknightion/polylens2otel/issues/418))
+
+### Bug Fixes
+
+* **deps:** build with Go 1.27.5 for GO-2026-7052/7051/7038 ([#350](https://github.com/rknightion/polylens2otel/issues/350)) ([3fd2565](https://github.com/rknightion/polylens2otel/commit/3fd2565682acc8df27dfa48a34e7605e4361f695))
+* **deps:** update golangci-lint to v2.16.0 and escape the management endpoint path ([#334](https://github.com/rknightion/polylens2otel/issues/334)) ([aed3308](https://github.com/rknightion/polylens2otel/commit/aed33080add4a772c4d982f3213e35241168969c))
+* **deps:** update module github.com/coder/websocket to v1.8.16 ([#318](https://github.com/rknightion/polylens2otel/issues/318)) ([ae3679a](https://github.com/rknightion/polylens2otel/commit/ae3679a1308472b434075f03828cb4e5c7cc975b))
+* **deps:** update module github.com/coder/websocket to v1.8.17 ([#387](https://github.com/rknightion/polylens2otel/issues/387)) ([709fff2](https://github.com/rknightion/polylens2otel/commit/709fff2e72cc56ab1e550b5b264d08f0c89add1d))
+* **deps:** update module github.com/go-viper/mapstructure/v2 to v2.6.0 ([#401](https://github.com/rknightion/polylens2otel/issues/401)) ([495c046](https://github.com/rknightion/polylens2otel/commit/495c046e4d2b0b1ebb0b212c5d8dda1c7c827e11))
+* tighten HTTP redirect and OTLP transport handling ([#418](https://github.com/rknightion/polylens2otel/issues/418)) ([f8d4e4b](https://github.com/rknightion/polylens2otel/commit/f8d4e4bb9605bd50cad01fc6bbb89daa172aa50e))
+
 ## [0.4.0](https://github.com/rknightion/polylens2otel/compare/v0.3.0...v0.4.0) (2026-12-03)
 
 
