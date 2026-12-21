@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -56,6 +57,15 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 			mo = append(mo, otlpmetrichttp.WithInsecure())
 			lo = append(lo, otlploghttp.WithInsecure())
 			to = append(to, otlptracehttp.WithInsecure())
+		}
+		// With credentials configured, export to the configured endpoint only.
+		// The exporters take their redirect policy from a whole client, so one is
+		// supplied only here; 10s is their default timeout.
+		if len(h) > 0 {
+			client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+			mo = append(mo, otlpmetrichttp.WithHTTPClient(client))
+			lo = append(lo, otlploghttp.WithHTTPClient(client))
+			to = append(to, otlptracehttp.WithHTTPClient(client))
 		}
 		if mx, err = otlpmetrichttp.New(ctx, mo...); err != nil {
 			return nil, err
