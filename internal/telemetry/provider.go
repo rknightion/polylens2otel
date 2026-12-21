@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -57,6 +58,15 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 			lo = append(lo, otlploghttp.WithInsecure())
 			to = append(to, otlptracehttp.WithInsecure())
 		}
+		// With credentials configured, export to the configured endpoint only.
+		// The exporters take their redirect policy from a whole client, so one is
+		// supplied only here; 10s is their default timeout.
+		if len(h) > 0 {
+			client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+			mo = append(mo, otlpmetrichttp.WithHTTPClient(client))
+			lo = append(lo, otlploghttp.WithHTTPClient(client))
+			to = append(to, otlptracehttp.WithHTTPClient(client))
+		}
 		if mx, err = otlpmetrichttp.New(ctx, mo...); err != nil {
 			return nil, err
 		}
@@ -70,6 +80,11 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 		grpcBase, grpcInsecure, gerr := normaliseGRPCEndpoint(base, o.Insecure)
 		if gerr != nil {
 			return nil, gerr
+		}
+		// With credentials configured, plaintext must be asked for by name
+		// and not only implied by the URL scheme.
+		if len(h) > 0 && grpcInsecure && !o.Insecure {
+			return nil, errors.New("an http:// OTLP gRPC endpoint with Grafana Cloud credentials requires otlp.insecure=true; use https:// for TLS")
 		}
 		base = grpcBase
 		mo := []otlpmetricgrpc.Option{otlpmetricgrpc.WithEndpoint(base), otlpmetricgrpc.WithHeaders(h)}
@@ -110,7 +125,8 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 // normaliseGRPCEndpoint prepares a gRPC endpoint. gRPC exporters take host:port
 // or a native gRPC target such as dns:///name:4317 or unix:///path, and those
 // pass through unchanged. Only http and https URLs are rewritten: the result is
-// the URL host, and an http scheme means plaintext so insecure need not be set.
+// the URL host, and an http scheme means plaintext. NewProviders additionally
+// requires insecure for that when credentials are configured.
 func normaliseGRPCEndpoint(endpoint string, insecure bool) (string, bool, error) {
 	scheme, _, found := strings.Cut(endpoint, "://")
 	if !found || (scheme != "http" && scheme != "https") {

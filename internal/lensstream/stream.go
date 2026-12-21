@@ -122,6 +122,8 @@ func (s *Stream) session(ctx context.Context) (err error) {
 	conn, response, dialErr := websocket.Dial(ctx, s.cfg.URL, &websocket.DialOptions{
 		HTTPHeader:   http.Header{"authorization": []string{"Bearer " + token}},
 		Subprotocols: []string{subprotocol},
+		// The handshake carries the Lens token: connect to the configured URL only.
+		HTTPClient: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	})
 	var responseCloseErr error
 	if response != nil && response.Body != nil {

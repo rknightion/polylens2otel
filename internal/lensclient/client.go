@@ -93,7 +93,11 @@ func New(cfg Config) (*Client, error) {
 	if hc == nil {
 		hc = http.DefaultClient
 	}
-	return &Client{cfg: cfg, hc: hc, now: time.Now, sleep: sleepContext}, nil
+	// Lens does not document redirects for its token or GraphQL endpoints, so a
+	// 3xx response is an API error. Copy to leave the caller's client unchanged.
+	own := *hc
+	own.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &Client{cfg: cfg, hc: &own, now: time.Now, sleep: sleepContext}, nil
 }
 
 // Query runs a hand-written read-only GraphQL document. Any mutation document is

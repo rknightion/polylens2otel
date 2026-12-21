@@ -157,8 +157,12 @@ func New(cfg Config) (*Client, error) {
 	if cfg.Emitter != nil {
 		roundTripper = telemetry.InstrumentHTTPTransport(transport, cfg.Emitter, "phone")
 	}
-	return &Client{baseURL: baseURL, username: cfg.Username, password: cfg.Password, http: &http.Client{Transport: roundTripper, Timeout: cfg.Timeout}}, nil
+	return &Client{baseURL: baseURL, username: cfg.Username, password: cfg.Password, http: &http.Client{Transport: roundTripper, Timeout: cfg.Timeout, CheckRedirect: refuseRedirect}}, nil
 }
+
+// The phone API does not use redirects, and the certificate identity check
+// applies to the configured device only, so a 3xx response is returned as is.
+func refuseRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 func (c *Client) Probe(ctx context.Context) (State, error) {
 	response, err := c.request(ctx, http.MethodGet, "device/info", nil, false)
