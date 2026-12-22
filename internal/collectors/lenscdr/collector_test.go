@@ -2,11 +2,14 @@ package lenscdr
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rknightion/polylens2otel/internal/collector"
 	"github.com/rknightion/polylens2otel/internal/config"
@@ -61,6 +64,53 @@ func TestCollectWatermarkSurvivesRestart(t *testing.T) {
 	}
 	if got := len(second.Logs()); got != 0 {
 		t.Errorf("logs after restart = %d, want 0 because watermark was persisted", got)
+	}
+}
+
+// The watermark file is the only state this exporter persists for Lens CDRs. The path and content
+// below are written by hand as an earlier release left them, so an upgrade must not replay calls.
+func TestCollectReadsWatermarkWrittenBeforeUpgrade(t *testing.T) {
+	page := fixturePage(t, readFixture(t), false, "")
+	first := telemetrytest.New()
+	if err := New(&fakeQuery{responses: []json.RawMessage{page}}, t.TempDir(), "tenant-a").Collect(context.Background(), first.Emitter()); err != nil {
+		t.Fatalf("first Collect() error = %v", err)
+	}
+	newest := first.Logs()[0].Timestamp
+	var keys []string
+	for _, l := range first.Logs() {
+		if l.Timestamp.After(newest) {
+			newest = l.Timestamp
+		}
+	}
+	for _, l := range first.Logs() {
+		if l.Timestamp.Equal(newest) {
+			var row struct{ DeviceID, StartTime string }
+			if err := json.Unmarshal([]byte(l.Body), &row); err != nil {
+				t.Fatal(err)
+			}
+			keys = append(keys, row.DeviceID+"\x00"+row.StartTime)
+		}
+	}
+	body, err := json.Marshal(map[string]any{"start_time": newest.Format(time.RFC3339Nano), "keys": keys})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stateDir := t.TempDir()
+	sum := sha256.Sum256([]byte("tenant-a"))
+	path := filepath.Join(stateDir, "lens.cdr", hex.EncodeToString(sum[:])+".json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	upgraded := telemetrytest.New()
+	if err := New(&fakeQuery{responses: []json.RawMessage{page}}, stateDir, "tenant-a").Collect(context.Background(), upgraded.Emitter()); err != nil {
+		t.Fatalf("Collect() error = %v", err)
+	}
+	if got := len(upgraded.Logs()); got != 0 {
+		t.Errorf("logs after upgrade = %d, want 0", got)
 	}
 }
 

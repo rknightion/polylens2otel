@@ -41,9 +41,9 @@ func TestRegisterBuildInfoCollector(t *testing.T) {
 	if !recorder.HasMetric(semconv.BuildInfoName, attrs, 1) {
 		t.Fatal("missing build_info metric")
 	}
-	collectorAttrs := map[string]string{string(semconv.CollectorIDKey): "selfobs.internal"}
+	collectorAttrs := map[string]string{string(semconv.IoM7kniExporterCollectorNameKey): "selfobs.internal"}
 	for _, name := range []string{
-		semconv.CollectorDurationName,
+		semconv.IoM7kniExporterCollectorDurationName,
 		semconv.CollectorAvailabilityName,
 		semconv.CollectorExpectedIntervalName,
 	} {

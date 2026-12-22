@@ -2,6 +2,30 @@
 
 package semconv
 
+// IoM7kniExporterCollectorDuration is the histogram io.m7kni.exporter.collector.duration: Time one collection took, whether it succeeded or failed.
+// Attributes: error.type, io.m7kni.exporter.collector.name.
+const (
+	IoM7kniExporterCollectorDurationName        = "io.m7kni.exporter.collector.duration"
+	IoM7kniExporterCollectorDurationUnit        = "s"
+	IoM7kniExporterCollectorDurationDescription = "Time one collection took, whether it succeeded or failed."
+)
+
+// IoM7kniExporterCollectorErrors is the counter io.m7kni.exporter.collector.errors: Errors a collector met, including those that did not fail the whole collection.
+// Attributes: error.type, io.m7kni.exporter.collector.name.
+const (
+	IoM7kniExporterCollectorErrorsName        = "io.m7kni.exporter.collector.errors"
+	IoM7kniExporterCollectorErrorsUnit        = "{error}"
+	IoM7kniExporterCollectorErrorsDescription = "Errors a collector met, including those that did not fail the whole collection."
+)
+
+// IoM7kniExporterCollectorLastSuccessTimestamp is the gauge io.m7kni.exporter.collector.last_success.timestamp: Unix time at which the collector last finished a collection without failing.
+// Attributes: io.m7kni.exporter.collector.name.
+const (
+	IoM7kniExporterCollectorLastSuccessTimestampName        = "io.m7kni.exporter.collector.last_success.timestamp"
+	IoM7kniExporterCollectorLastSuccessTimestampUnit        = "s"
+	IoM7kniExporterCollectorLastSuccessTimestampDescription = "Unix time at which the collector last finished a collection without failing."
+)
+
 // PolylensDeviceActiveCalls is the gauge polylens.device.active_calls: Active calls per device grouped by call state.
 // Attributes: device.id, device.mac, device.model, device.name, site.name, state, tenant.id.
 const (
@@ -90,7 +114,7 @@ const (
 )
 
 // CheckpointPersistErrors is the counter polylens2otel.checkpoint.persist.errors: Count of failures persisting collector watermark checkpoints.
-// Attributes: collector.id, tenant.id.
+// Attributes: io.m7kni.exporter.collector.name, tenant.id.
 const (
 	CheckpointPersistErrorsName        = "polylens2otel.checkpoint.persist.errors"
 	CheckpointPersistErrorsUnit        = "{error}"
@@ -98,23 +122,15 @@ const (
 )
 
 // CollectorAvailability is the gauge polylens2otel.collector.availability: Outcome of the last scheduled collector run (1 succeeded, 0 failed).
-// Attributes: collector.id.
+// Attributes: io.m7kni.exporter.collector.name.
 const (
 	CollectorAvailabilityName        = "polylens2otel.collector.availability"
 	CollectorAvailabilityUnit        = "1"
 	CollectorAvailabilityDescription = "Outcome of the last scheduled collector run (1 succeeded, 0 failed)."
 )
 
-// CollectorDuration is the gauge polylens2otel.collector.duration: Wall-clock duration of a scheduled collector run.
-// Attributes: collector.id.
-const (
-	CollectorDurationName        = "polylens2otel.collector.duration"
-	CollectorDurationUnit        = "s"
-	CollectorDurationDescription = "Wall-clock duration of a scheduled collector run."
-)
-
 // CollectorExpectedInterval is the gauge polylens2otel.collector.expected_interval: Configured polling interval for a scheduled collector.
-// Attributes: collector.id.
+// Attributes: io.m7kni.exporter.collector.name.
 const (
 	CollectorExpectedIntervalName        = "polylens2otel.collector.expected_interval"
 	CollectorExpectedIntervalUnit        = "s"
@@ -146,7 +162,7 @@ const (
 )
 
 // IngestEmittedPoints is the counter polylens2otel.ingest.emitted_points: Count of ingested records emitted as OTLP log events.
-// Attributes: collector.id, tenant.id.
+// Attributes: io.m7kni.exporter.collector.name, tenant.id.
 const (
 	IngestEmittedPointsName        = "polylens2otel.ingest.emitted_points"
 	IngestEmittedPointsUnit        = "{record}"
@@ -154,7 +170,7 @@ const (
 )
 
 // IngestSourceRecords is the counter polylens2otel.ingest.source_records: Count of source records inspected by the Lens CDR collector.
-// Attributes: collector.id, tenant.id.
+// Attributes: io.m7kni.exporter.collector.name, tenant.id.
 const (
 	IngestSourceRecordsName        = "polylens2otel.ingest.source_records"
 	IngestSourceRecordsUnit        = "{record}"

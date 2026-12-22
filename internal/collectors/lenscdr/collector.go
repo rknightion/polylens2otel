@@ -104,7 +104,7 @@ func (c *Collector) Collect(ctx context.Context, emitter telemetry.Emitter) erro
 			return fmt.Errorf("query Lens CDRs: %w", err)
 		}
 		for _, edge := range response.MeetingRecordLists.Edges {
-			_ = tenantEmitter.Counter(ctx, semconv.IngestSourceRecordsName, 1, telemetry.Attr{Key: string(semconv.CollectorIDKey), Value: collectorID})
+			_ = tenantEmitter.Counter(ctx, semconv.IngestSourceRecordsName, 1, telemetry.Attr{Key: string(semconv.IoM7kniExporterCollectorNameKey), Value: collectorID})
 			start, end, ok := eventTimes(edge.Node)
 			if !ok {
 				continue
@@ -129,7 +129,7 @@ func (c *Collector) Collect(ctx context.Context, emitter telemetry.Emitter) erro
 			if err := tenantEmitter.LogEvent(ctx, semconv.PolylensCDREvent, string(body), start, nonEmpty(attrs)...); err != nil {
 				return fmt.Errorf("emit CDR log: %w", err)
 			}
-			_ = tenantEmitter.Counter(ctx, semconv.IngestEmittedPointsName, 1, telemetry.Attr{Key: string(semconv.CollectorIDKey), Value: collectorID})
+			_ = tenantEmitter.Counter(ctx, semconv.IngestEmittedPointsName, 1, telemetry.Attr{Key: string(semconv.IoM7kniExporterCollectorNameKey), Value: collectorID})
 			advanceWatermark(&wm, key, start)
 			seen[key] = struct{}{}
 		}
@@ -143,7 +143,7 @@ func (c *Collector) Collect(ctx context.Context, emitter telemetry.Emitter) erro
 		after = page.EndCursor
 	}
 	if err := c.saveWatermark(wm); err != nil {
-		_ = tenantEmitter.Counter(ctx, semconv.CheckpointPersistErrorsName, 1, telemetry.Attr{Key: string(semconv.CollectorIDKey), Value: collectorID})
+		_ = tenantEmitter.Counter(ctx, semconv.CheckpointPersistErrorsName, 1, telemetry.Attr{Key: string(semconv.IoM7kniExporterCollectorNameKey), Value: collectorID})
 		return fmt.Errorf("persist CDR watermark: %w", err)
 	}
 	return nil

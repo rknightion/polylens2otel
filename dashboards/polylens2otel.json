@@ -1892,10 +1892,10 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "max without (service_version) (polylens2otel_collector_availability{tenant_id=~\"$tenant\",collector_id=~\"$collector\"})",
+                        "expr": "max without (service_version) (polylens2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"})",
                         "format": "time_series",
                         "instant": false,
-                        "legendFormat": "{{collector_id}}",
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}}",
                         "range": true
                       },
                       "version": "v0"
@@ -1970,10 +1970,10 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "max without (service_version) (polylens2otel_collector_duration{tenant_id=~\"$tenant\",collector_id=~\"$collector\"})",
+                        "expr": "sum by (io_m7kni_exporter_collector_name) (max without (service_version) (io_m7kni_exporter_collector_duration_seconds_sum{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"})) / sum by (io_m7kni_exporter_collector_name) (max without (service_version) (io_m7kni_exporter_collector_duration_seconds_count{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"}))",
                         "format": "time_series",
                         "instant": false,
-                        "legendFormat": "{{collector_id}}",
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}}",
                         "range": true
                       },
                       "version": "v0"
@@ -1986,7 +1986,7 @@
               "transformations": []
             }
           },
-          "description": "",
+          "description": "Mean time per collection since the exporter started.",
           "id": 34,
           "links": [],
           "title": "Collector duration",
@@ -2048,10 +2048,10 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "max without (service_version) (polylens2otel_collector_expected_interval{tenant_id=~\"$tenant\",collector_id=~\"$collector\"})",
+                        "expr": "time() - max by (io_m7kni_exporter_collector_name) (io_m7kni_exporter_collector_last_success_timestamp_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"})",
                         "format": "time_series",
                         "instant": false,
-                        "legendFormat": "{{collector_id}}",
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}}",
                         "range": true
                       },
                       "version": "v0"
@@ -2064,10 +2064,10 @@
               "transformations": []
             }
           },
-          "description": "",
+          "description": "A collector with no line has not succeeded since the exporter started.",
           "id": 35,
           "links": [],
-          "title": "Expected interval",
+          "title": "Time since last successful collection",
           "vizConfig": {
             "group": "timeseries",
             "kind": "VizConfig",
@@ -2126,6 +2126,162 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
+                        "expr": "sum without (service_version) (rate(io_m7kni_exporter_collector_errors_total{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval]))",
+                        "format": "time_series",
+                        "instant": false,
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}} {{error_type}}",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "",
+          "id": 36,
+          "links": [],
+          "title": "Collector errors",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "drawStyle": "line",
+                    "fillOpacity": 15,
+                    "gradientMode": "none",
+                    "lineInterpolation": "linear",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "spanNulls": true
+                  },
+                  "noValue": "No data in the selected time range.",
+                  "unit": "ops"
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "lastNotNull",
+                    "max"
+                  ],
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            },
+            "version": "12.1.0"
+          }
+        }
+      },
+      "panel-37": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${ds_prometheus}"
+                      },
+                      "group": "",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "max without (service_version) (polylens2otel_collector_expected_interval{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"})",
+                        "format": "time_series",
+                        "instant": false,
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}}",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "",
+          "id": 37,
+          "links": [],
+          "title": "Expected interval",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "drawStyle": "line",
+                    "fillOpacity": 15,
+                    "gradientMode": "none",
+                    "lineInterpolation": "linear",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "spanNulls": true
+                  },
+                  "noValue": "No data in the selected time range.",
+                  "unit": "s"
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "lastNotNull",
+                    "max"
+                  ],
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            },
+            "version": "12.1.0"
+          }
+        }
+      },
+      "panel-38": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${ds_prometheus}"
+                      },
+                      "group": "",
+                      "kind": "DataQuery",
+                      "spec": {
                         "expr": "max without (service_version) (polylens2otel_http_client_request_duration{tenant_id=~\"$tenant\"})",
                         "format": "time_series",
                         "instant": false,
@@ -2143,7 +2299,7 @@
             }
           },
           "description": "",
-          "id": 36,
+          "id": 38,
           "links": [],
           "title": "HTTP request duration",
           "vizConfig": {
@@ -2186,7 +2342,7 @@
           }
         }
       },
-      "panel-37": {
+      "panel-39": {
         "kind": "Panel",
         "spec": {
           "data": {
@@ -2243,165 +2399,9 @@
             }
           },
           "description": "Includes expected Digest 401 challenges and API-disabled 404 classifications; use the 5xx headline for failures.",
-          "id": 37,
-          "links": [],
-          "title": "HTTP response classes",
-          "vizConfig": {
-            "group": "timeseries",
-            "kind": "VizConfig",
-            "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "custom": {
-                    "drawStyle": "line",
-                    "fillOpacity": 15,
-                    "gradientMode": "none",
-                    "lineInterpolation": "linear",
-                    "lineWidth": 2,
-                    "showPoints": "never",
-                    "spanNulls": true
-                  },
-                  "noValue": "No data in the selected time range.",
-                  "unit": "ops"
-                },
-                "overrides": []
-              },
-              "options": {
-                "legend": {
-                  "calcs": [
-                    "lastNotNull",
-                    "max"
-                  ],
-                  "displayMode": "table",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              }
-            },
-            "version": "12.1.0"
-          }
-        }
-      },
-      "panel-38": {
-        "kind": "Panel",
-        "spec": {
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "hidden": false,
-                    "query": {
-                      "datasource": {
-                        "name": "${ds_prometheus}"
-                      },
-                      "group": "",
-                      "kind": "DataQuery",
-                      "spec": {
-                        "expr": "max without (service_version) (polylens2otel_api_unexpected{tenant_id=~\"$tenant\"})",
-                        "format": "time_series",
-                        "instant": false,
-                        "legendFormat": "{{source}} {{device_name}}",
-                        "range": true
-                      },
-                      "version": "v0"
-                    },
-                    "refId": "A"
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": []
-            }
-          },
-          "description": "",
-          "id": 38,
-          "links": [],
-          "title": "Unexpected API shapes",
-          "vizConfig": {
-            "group": "timeseries",
-            "kind": "VizConfig",
-            "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "custom": {
-                    "drawStyle": "line",
-                    "fillOpacity": 15,
-                    "gradientMode": "none",
-                    "lineInterpolation": "linear",
-                    "lineWidth": 2,
-                    "showPoints": "never",
-                    "spanNulls": true
-                  },
-                  "noValue": "No data in the selected time range.",
-                  "unit": "short"
-                },
-                "overrides": []
-              },
-              "options": {
-                "legend": {
-                  "calcs": [
-                    "lastNotNull",
-                    "max"
-                  ],
-                  "displayMode": "table",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              }
-            },
-            "version": "12.1.0"
-          }
-        }
-      },
-      "panel-39": {
-        "kind": "Panel",
-        "spec": {
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "hidden": false,
-                    "query": {
-                      "datasource": {
-                        "name": "${ds_prometheus}"
-                      },
-                      "group": "",
-                      "kind": "DataQuery",
-                      "spec": {
-                        "expr": "sum without (service_version) (rate(polylens2otel_auth_token_refresh_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
-                        "format": "time_series",
-                        "instant": false,
-                        "legendFormat": "refreshes/s",
-                        "range": true
-                      },
-                      "version": "v0"
-                    },
-                    "refId": "A"
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": []
-            }
-          },
-          "description": "",
           "id": 39,
           "links": [],
-          "title": "Lens token refreshes",
+          "title": "HTTP response classes",
           "vizConfig": {
             "group": "timeseries",
             "kind": "VizConfig",
@@ -2527,10 +2527,10 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "max without (service_version) (polylens2otel_auth_token_expires_seconds{tenant_id=~\"$tenant\"})",
+                        "expr": "max without (service_version) (polylens2otel_api_unexpected{tenant_id=~\"$tenant\"})",
                         "format": "time_series",
                         "instant": false,
-                        "legendFormat": "expires in",
+                        "legendFormat": "{{source}} {{device_name}}",
                         "range": true
                       },
                       "version": "v0"
@@ -2546,7 +2546,7 @@
           "description": "",
           "id": 40,
           "links": [],
-          "title": "Lens token expiry",
+          "title": "Unexpected API shapes",
           "vizConfig": {
             "group": "timeseries",
             "kind": "VizConfig",
@@ -2563,7 +2563,7 @@
                     "spanNulls": true
                   },
                   "noValue": "No data in the selected time range.",
-                  "unit": "s"
+                  "unit": "short"
                 },
                 "overrides": []
               },
@@ -2605,10 +2605,10 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "sum without (service_version) (rate(polylens2otel_stream_reconnects_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum without (service_version) (rate(polylens2otel_auth_token_refresh_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "format": "time_series",
                         "instant": false,
-                        "legendFormat": "reconnects/s",
+                        "legendFormat": "refreshes/s",
                         "range": true
                       },
                       "version": "v0"
@@ -2624,7 +2624,7 @@
           "description": "",
           "id": 41,
           "links": [],
-          "title": "Stream reconnects",
+          "title": "Lens token refreshes",
           "vizConfig": {
             "group": "timeseries",
             "kind": "VizConfig",
@@ -2683,10 +2683,10 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "sum without (service_version) (rate(polylens2otel_stream_messages_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "max without (service_version) (polylens2otel_auth_token_expires_seconds{tenant_id=~\"$tenant\"})",
                         "format": "time_series",
                         "instant": false,
-                        "legendFormat": "messages/s",
+                        "legendFormat": "expires in",
                         "range": true
                       },
                       "version": "v0"
@@ -2702,7 +2702,7 @@
           "description": "",
           "id": 42,
           "links": [],
-          "title": "Stream messages",
+          "title": "Lens token expiry",
           "vizConfig": {
             "group": "timeseries",
             "kind": "VizConfig",
@@ -2719,7 +2719,7 @@
                     "spanNulls": true
                   },
                   "noValue": "No data in the selected time range.",
-                  "unit": "ops"
+                  "unit": "s"
                 },
                 "overrides": []
               },
@@ -2761,10 +2761,10 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "max without (service_version) (polylens2otel_stream_last_message_seconds{tenant_id=~\"$tenant\"})",
+                        "expr": "sum without (service_version) (rate(polylens2otel_stream_reconnects_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "format": "time_series",
                         "instant": false,
-                        "legendFormat": "age",
+                        "legendFormat": "reconnects/s",
                         "range": true
                       },
                       "version": "v0"
@@ -2780,7 +2780,7 @@
           "description": "",
           "id": 43,
           "links": [],
-          "title": "Time since stream message",
+          "title": "Stream reconnects",
           "vizConfig": {
             "group": "timeseries",
             "kind": "VizConfig",
@@ -2797,7 +2797,7 @@
                     "spanNulls": true
                   },
                   "noValue": "No data in the selected time range.",
-                  "unit": "s"
+                  "unit": "ops"
                 },
                 "overrides": []
               },
@@ -2839,37 +2839,15 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "sum without (service_version) (rate(polylens2otel_ingest_emitted_points_total{tenant_id=~\"$tenant\",collector_id=~\"$collector\"}[$__rate_interval]))",
+                        "expr": "sum without (service_version) (rate(polylens2otel_stream_messages_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "format": "time_series",
                         "instant": false,
-                        "legendFormat": "{{collector_id}} emitted",
+                        "legendFormat": "messages/s",
                         "range": true
                       },
                       "version": "v0"
                     },
                     "refId": "A"
-                  }
-                },
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "hidden": false,
-                    "query": {
-                      "datasource": {
-                        "name": "${ds_prometheus}"
-                      },
-                      "group": "",
-                      "kind": "DataQuery",
-                      "spec": {
-                        "expr": "sum without (service_version) (rate(polylens2otel_ingest_source_records_total{tenant_id=~\"$tenant\",collector_id=~\"$collector\"}[$__rate_interval]))",
-                        "format": "time_series",
-                        "instant": false,
-                        "legendFormat": "{{collector_id}} source",
-                        "range": true
-                      },
-                      "version": "v0"
-                    },
-                    "refId": "B"
                   }
                 }
               ],
@@ -2880,7 +2858,7 @@
           "description": "",
           "id": 44,
           "links": [],
-          "title": "Ingest accounting",
+          "title": "Stream messages",
           "vizConfig": {
             "group": "timeseries",
             "kind": "VizConfig",
@@ -2939,10 +2917,10 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "sum without (service_version) (rate(polylens2otel_checkpoint_persist_errors_total{tenant_id=~\"$tenant\",collector_id=~\"$collector\"}[$__rate_interval]))",
+                        "expr": "max without (service_version) (polylens2otel_stream_last_message_seconds{tenant_id=~\"$tenant\"})",
                         "format": "time_series",
                         "instant": false,
-                        "legendFormat": "{{collector_id}}",
+                        "legendFormat": "age",
                         "range": true
                       },
                       "version": "v0"
@@ -2957,6 +2935,184 @@
           },
           "description": "",
           "id": 45,
+          "links": [],
+          "title": "Time since stream message",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "drawStyle": "line",
+                    "fillOpacity": 15,
+                    "gradientMode": "none",
+                    "lineInterpolation": "linear",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "spanNulls": true
+                  },
+                  "noValue": "No data in the selected time range.",
+                  "unit": "s"
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "lastNotNull",
+                    "max"
+                  ],
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            },
+            "version": "12.1.0"
+          }
+        }
+      },
+      "panel-46": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${ds_prometheus}"
+                      },
+                      "group": "",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "sum without (service_version) (rate(polylens2otel_ingest_emitted_points_total{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval]))",
+                        "format": "time_series",
+                        "instant": false,
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}} emitted",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${ds_prometheus}"
+                      },
+                      "group": "",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "sum without (service_version) (rate(polylens2otel_ingest_source_records_total{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval]))",
+                        "format": "time_series",
+                        "instant": false,
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}} source",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "",
+          "id": 46,
+          "links": [],
+          "title": "Ingest accounting",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "drawStyle": "line",
+                    "fillOpacity": 15,
+                    "gradientMode": "none",
+                    "lineInterpolation": "linear",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "spanNulls": true
+                  },
+                  "noValue": "No data in the selected time range.",
+                  "unit": "ops"
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "lastNotNull",
+                    "max"
+                  ],
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            },
+            "version": "12.1.0"
+          }
+        }
+      },
+      "panel-47": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${ds_prometheus}"
+                      },
+                      "group": "",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "sum without (service_version) (rate(polylens2otel_checkpoint_persist_errors_total{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval]))",
+                        "format": "time_series",
+                        "instant": false,
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}}",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "",
+          "id": 47,
           "links": [],
           "title": "Checkpoint persistence errors",
           "vizConfig": {
@@ -2999,7 +3155,7 @@
           }
         }
       },
-      "panel-46": {
+      "panel-48": {
         "kind": "Panel",
         "spec": {
           "data": {
@@ -3019,7 +3175,7 @@
                       "spec": {
                         "limit": 20,
                         "metricsQueryType": "range",
-                        "query": "{ resource.service.name = \"polylens2otel\" && name =~ \"collector[.].+\" && span.tenant.id =~ \"$tenant\" && span.collector.id =~ \"$collector\" }",
+                        "query": "{ resource.service.name = \"polylens2otel\" && name =~ \"collector[.].+\" && span.tenant.id =~ \"$tenant\" && span.io.m7kni.exporter.collector.name =~ \"$collector\" }",
                         "queryType": "traceql",
                         "serviceMapUseNativeHistograms": false,
                         "tableType": "traces"
@@ -3035,7 +3191,7 @@
             }
           },
           "description": "One trace per scheduled collector run, with child HTTP calls.",
-          "id": 46,
+          "id": 48,
           "links": [],
           "title": "Collector-run traces",
           "vizConfig": {
@@ -3057,7 +3213,7 @@
           }
         }
       },
-      "panel-47": {
+      "panel-49": {
         "kind": "Panel",
         "spec": {
           "data": {
@@ -3093,7 +3249,7 @@
             }
           },
           "description": "Instrumented Lens and phone HTTP calls.",
-          "id": 47,
+          "id": 49,
           "links": [],
           "title": "Outbound HTTP spans",
           "vizConfig": {
@@ -3109,164 +3265,6 @@
               "options": {
                 "cellHeight": "sm",
                 "showHeader": true
-              }
-            },
-            "version": "12.1.0"
-          }
-        }
-      },
-      "panel-48": {
-        "kind": "Panel",
-        "spec": {
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "hidden": false,
-                    "query": {
-                      "datasource": {
-                        "name": "${ds_tempo}"
-                      },
-                      "group": "",
-                      "kind": "DataQuery",
-                      "spec": {
-                        "limit": 20,
-                        "metricsQueryType": "range",
-                        "query": "{ resource.service.name = \"polylens2otel\" && name =~ \"collector[.].+\" && span.tenant.id =~ \"$tenant\" && span.collector.id =~ \"$collector\" } | quantile_over_time(duration, 0.95) by (span.collector.id)",
-                        "queryType": "traceql",
-                        "serviceMapUseNativeHistograms": false,
-                        "tableType": "traces"
-                      },
-                      "version": "v0"
-                    },
-                    "refId": "A"
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": []
-            }
-          },
-          "description": "",
-          "id": 48,
-          "links": [],
-          "title": "Collector p95 duration",
-          "vizConfig": {
-            "group": "timeseries",
-            "kind": "VizConfig",
-            "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "custom": {
-                    "drawStyle": "line",
-                    "fillOpacity": 15,
-                    "gradientMode": "none",
-                    "lineInterpolation": "linear",
-                    "lineWidth": 2,
-                    "showPoints": "never",
-                    "spanNulls": true
-                  },
-                  "noValue": "No data in the selected time range.",
-                  "unit": "s"
-                },
-                "overrides": []
-              },
-              "options": {
-                "legend": {
-                  "calcs": [
-                    "lastNotNull",
-                    "max"
-                  ],
-                  "displayMode": "table",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              }
-            },
-            "version": "12.1.0"
-          }
-        }
-      },
-      "panel-49": {
-        "kind": "Panel",
-        "spec": {
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "hidden": false,
-                    "query": {
-                      "datasource": {
-                        "name": "${ds_tempo}"
-                      },
-                      "group": "",
-                      "kind": "DataQuery",
-                      "spec": {
-                        "limit": 20,
-                        "metricsQueryType": "range",
-                        "query": "{ resource.service.name = \"polylens2otel\" && name = \"http.client.request\" && span.tenant.id =~ \"$tenant\" } | quantile_over_time(duration, 0.95) by (span.source)",
-                        "queryType": "traceql",
-                        "serviceMapUseNativeHistograms": false,
-                        "tableType": "traces"
-                      },
-                      "version": "v0"
-                    },
-                    "refId": "A"
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": []
-            }
-          },
-          "description": "",
-          "id": 49,
-          "links": [],
-          "title": "HTTP p95 by source",
-          "vizConfig": {
-            "group": "timeseries",
-            "kind": "VizConfig",
-            "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "custom": {
-                    "drawStyle": "line",
-                    "fillOpacity": 15,
-                    "gradientMode": "none",
-                    "lineInterpolation": "linear",
-                    "lineWidth": 2,
-                    "showPoints": "never",
-                    "spanNulls": true
-                  },
-                  "noValue": "No data in the selected time range.",
-                  "unit": "s"
-                },
-                "overrides": []
-              },
-              "options": {
-                "legend": {
-                  "calcs": [
-                    "lastNotNull",
-                    "max"
-                  ],
-                  "displayMode": "table",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
               }
             },
             "version": "12.1.0"
@@ -3291,7 +3289,7 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "sum(max without (service_version) (polylens2otel_collector_availability{tenant_id=~\"$tenant\",collector_id=~\"$collector\"}))",
+                        "expr": "sum(max without (service_version) (polylens2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"}))",
                         "format": "time_series",
                         "instant": true,
                         "legendFormat": "",
@@ -3360,7 +3358,7 @@
                       "spec": {
                         "limit": 20,
                         "metricsQueryType": "range",
-                        "query": "{ resource.service.name = \"polylens2otel\" && name =~ \"collector[.].+\" && span.tenant.id =~ \"$tenant\" && span.collector.id =~ \"$collector\" } | rate() by (span.collector.id)",
+                        "query": "{ resource.service.name = \"polylens2otel\" && name =~ \"collector[.].+\" && span.tenant.id =~ \"$tenant\" && span.io.m7kni.exporter.collector.name =~ \"$collector\" } | quantile_over_time(duration, 0.95) by (span.io.m7kni.exporter.collector.name)",
                         "queryType": "traceql",
                         "serviceMapUseNativeHistograms": false,
                         "tableType": "traces"
@@ -3378,7 +3376,7 @@
           "description": "",
           "id": 50,
           "links": [],
-          "title": "Collector run rate",
+          "title": "Collector p95 duration",
           "vizConfig": {
             "group": "timeseries",
             "kind": "VizConfig",
@@ -3395,7 +3393,7 @@
                     "spanNulls": true
                   },
                   "noValue": "No data in the selected time range.",
-                  "unit": "ops"
+                  "unit": "s"
                 },
                 "overrides": []
               },
@@ -3439,7 +3437,7 @@
                       "spec": {
                         "limit": 20,
                         "metricsQueryType": "range",
-                        "query": "{ resource.service.name = \"polylens2otel\" && name = \"http.client.request\" && span.tenant.id =~ \"$tenant\" } | rate() by (span.source)",
+                        "query": "{ resource.service.name = \"polylens2otel\" && name = \"http.client.request\" && span.tenant.id =~ \"$tenant\" } | quantile_over_time(duration, 0.95) by (span.source)",
                         "queryType": "traceql",
                         "serviceMapUseNativeHistograms": false,
                         "tableType": "traces"
@@ -3456,6 +3454,164 @@
           },
           "description": "",
           "id": 51,
+          "links": [],
+          "title": "HTTP p95 by source",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "drawStyle": "line",
+                    "fillOpacity": 15,
+                    "gradientMode": "none",
+                    "lineInterpolation": "linear",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "spanNulls": true
+                  },
+                  "noValue": "No data in the selected time range.",
+                  "unit": "s"
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "lastNotNull",
+                    "max"
+                  ],
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            },
+            "version": "12.1.0"
+          }
+        }
+      },
+      "panel-52": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${ds_tempo}"
+                      },
+                      "group": "",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "limit": 20,
+                        "metricsQueryType": "range",
+                        "query": "{ resource.service.name = \"polylens2otel\" && name =~ \"collector[.].+\" && span.tenant.id =~ \"$tenant\" && span.io.m7kni.exporter.collector.name =~ \"$collector\" } | rate() by (span.io.m7kni.exporter.collector.name)",
+                        "queryType": "traceql",
+                        "serviceMapUseNativeHistograms": false,
+                        "tableType": "traces"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "",
+          "id": 52,
+          "links": [],
+          "title": "Collector run rate",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "drawStyle": "line",
+                    "fillOpacity": 15,
+                    "gradientMode": "none",
+                    "lineInterpolation": "linear",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "spanNulls": true
+                  },
+                  "noValue": "No data in the selected time range.",
+                  "unit": "ops"
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "lastNotNull",
+                    "max"
+                  ],
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            },
+            "version": "12.1.0"
+          }
+        }
+      },
+      "panel-53": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${ds_tempo}"
+                      },
+                      "group": "",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "limit": 20,
+                        "metricsQueryType": "range",
+                        "query": "{ resource.service.name = \"polylens2otel\" && name = \"http.client.request\" && span.tenant.id =~ \"$tenant\" } | rate() by (span.source)",
+                        "queryType": "traceql",
+                        "serviceMapUseNativeHistograms": false,
+                        "tableType": "traces"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "",
+          "id": 53,
           "links": [],
           "title": "HTTP request rate",
           "vizConfig": {
@@ -3498,7 +3654,7 @@
           }
         }
       },
-      "panel-52": {
+      "panel-54": {
         "kind": "Panel",
         "spec": {
           "data": {
@@ -3532,115 +3688,9 @@
             }
           },
           "description": "Pyroscope profile type `process_cpu:cpu:nanoseconds:cpu:nanoseconds` for polylens2otel.",
-          "id": 52,
-          "links": [],
-          "title": "CPU time flame graph",
-          "vizConfig": {
-            "group": "flamegraph",
-            "kind": "VizConfig",
-            "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "noValue": "This profile type has no samples in the selected time range."
-                },
-                "overrides": []
-              },
-              "options": {}
-            },
-            "version": "12.1.0"
-          }
-        }
-      },
-      "panel-53": {
-        "kind": "Panel",
-        "spec": {
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "hidden": false,
-                    "query": {
-                      "datasource": {
-                        "name": "${ds_profiles}"
-                      },
-                      "group": "",
-                      "kind": "DataQuery",
-                      "spec": {
-                        "groupBy": [],
-                        "labelSelector": "{service_name=\"polylens2otel\"}",
-                        "profileTypeId": "process_cpu:samples:count:cpu:nanoseconds",
-                        "queryType": "profile"
-                      },
-                      "version": "v0"
-                    },
-                    "refId": "A"
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": []
-            }
-          },
-          "description": "Pyroscope profile type `process_cpu:samples:count:cpu:nanoseconds` for polylens2otel.",
-          "id": 53,
-          "links": [],
-          "title": "CPU samples flame graph",
-          "vizConfig": {
-            "group": "flamegraph",
-            "kind": "VizConfig",
-            "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "noValue": "This profile type has no samples in the selected time range."
-                },
-                "overrides": []
-              },
-              "options": {}
-            },
-            "version": "12.1.0"
-          }
-        }
-      },
-      "panel-54": {
-        "kind": "Panel",
-        "spec": {
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "hidden": false,
-                    "query": {
-                      "datasource": {
-                        "name": "${ds_profiles}"
-                      },
-                      "group": "",
-                      "kind": "DataQuery",
-                      "spec": {
-                        "groupBy": [],
-                        "labelSelector": "{service_name=\"polylens2otel\"}",
-                        "profileTypeId": "memory:alloc_objects:count:space:bytes",
-                        "queryType": "profile"
-                      },
-                      "version": "v0"
-                    },
-                    "refId": "A"
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": []
-            }
-          },
-          "description": "Pyroscope profile type `memory:alloc_objects:count:space:bytes` for polylens2otel.",
           "id": 54,
           "links": [],
-          "title": "Allocated objects flame graph",
+          "title": "CPU time flame graph",
           "vizConfig": {
             "group": "flamegraph",
             "kind": "VizConfig",
@@ -3677,7 +3727,7 @@
                       "spec": {
                         "groupBy": [],
                         "labelSelector": "{service_name=\"polylens2otel\"}",
-                        "profileTypeId": "memory:alloc_space:bytes:space:bytes",
+                        "profileTypeId": "process_cpu:samples:count:cpu:nanoseconds",
                         "queryType": "profile"
                       },
                       "version": "v0"
@@ -3690,10 +3740,10 @@
               "transformations": []
             }
           },
-          "description": "Pyroscope profile type `memory:alloc_space:bytes:space:bytes` for polylens2otel.",
+          "description": "Pyroscope profile type `process_cpu:samples:count:cpu:nanoseconds` for polylens2otel.",
           "id": 55,
           "links": [],
-          "title": "Allocated bytes flame graph",
+          "title": "CPU samples flame graph",
           "vizConfig": {
             "group": "flamegraph",
             "kind": "VizConfig",
@@ -3730,7 +3780,7 @@
                       "spec": {
                         "groupBy": [],
                         "labelSelector": "{service_name=\"polylens2otel\"}",
-                        "profileTypeId": "memory:inuse_objects:count:space:bytes",
+                        "profileTypeId": "memory:alloc_objects:count:space:bytes",
                         "queryType": "profile"
                       },
                       "version": "v0"
@@ -3743,10 +3793,10 @@
               "transformations": []
             }
           },
-          "description": "Pyroscope profile type `memory:inuse_objects:count:space:bytes` for polylens2otel.",
+          "description": "Pyroscope profile type `memory:alloc_objects:count:space:bytes` for polylens2otel.",
           "id": 56,
           "links": [],
-          "title": "In-use objects flame graph",
+          "title": "Allocated objects flame graph",
           "vizConfig": {
             "group": "flamegraph",
             "kind": "VizConfig",
@@ -3783,6 +3833,112 @@
                       "spec": {
                         "groupBy": [],
                         "labelSelector": "{service_name=\"polylens2otel\"}",
+                        "profileTypeId": "memory:alloc_space:bytes:space:bytes",
+                        "queryType": "profile"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "Pyroscope profile type `memory:alloc_space:bytes:space:bytes` for polylens2otel.",
+          "id": 57,
+          "links": [],
+          "title": "Allocated bytes flame graph",
+          "vizConfig": {
+            "group": "flamegraph",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "This profile type has no samples in the selected time range."
+                },
+                "overrides": []
+              },
+              "options": {}
+            },
+            "version": "12.1.0"
+          }
+        }
+      },
+      "panel-58": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${ds_profiles}"
+                      },
+                      "group": "",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "groupBy": [],
+                        "labelSelector": "{service_name=\"polylens2otel\"}",
+                        "profileTypeId": "memory:inuse_objects:count:space:bytes",
+                        "queryType": "profile"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "Pyroscope profile type `memory:inuse_objects:count:space:bytes` for polylens2otel.",
+          "id": 58,
+          "links": [],
+          "title": "In-use objects flame graph",
+          "vizConfig": {
+            "group": "flamegraph",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "noValue": "This profile type has no samples in the selected time range."
+                },
+                "overrides": []
+              },
+              "options": {}
+            },
+            "version": "12.1.0"
+          }
+        }
+      },
+      "panel-59": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${ds_profiles}"
+                      },
+                      "group": "",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "groupBy": [],
+                        "labelSelector": "{service_name=\"polylens2otel\"}",
                         "profileTypeId": "memory:inuse_space:bytes:space:bytes",
                         "queryType": "profile"
                       },
@@ -3797,7 +3953,7 @@
             }
           },
           "description": "Pyroscope profile type `memory:inuse_space:bytes:space:bytes` for polylens2otel.",
-          "id": 57,
+          "id": 59,
           "links": [],
           "title": "In-use bytes flame graph",
           "vizConfig": {
@@ -4036,10 +4192,10 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "max without (service_version) (polylens2otel_collector_duration{tenant_id=~\"$tenant\",collector_id=~\"$collector\"})",
+                        "expr": "sum by (io_m7kni_exporter_collector_name) (max without (service_version) (io_m7kni_exporter_collector_duration_seconds_sum{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"})) / sum by (io_m7kni_exporter_collector_name) (max without (service_version) (io_m7kni_exporter_collector_duration_seconds_count{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"}))",
                         "format": "time_series",
                         "instant": false,
-                        "legendFormat": "{{collector_id}} duration",
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}} mean duration",
                         "range": true
                       },
                       "version": "v0"
@@ -4058,10 +4214,10 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "max without (service_version) (polylens2otel_collector_expected_interval{tenant_id=~\"$tenant\",collector_id=~\"$collector\"})",
+                        "expr": "max without (service_version) (polylens2otel_collector_expected_interval{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"})",
                         "format": "time_series",
                         "instant": false,
-                        "legendFormat": "{{collector_id}} interval",
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}} interval",
                         "range": true
                       },
                       "version": "v0"
@@ -4856,6 +5012,32 @@
                                   "x": 12,
                                   "y": 8
                                 }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-36"
+                                  },
+                                  "height": 7,
+                                  "width": 12,
+                                  "x": 0,
+                                  "y": 15
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-37"
+                                  },
+                                  "height": 7,
+                                  "width": 12,
+                                  "x": 12,
+                                  "y": 15
+                                }
                               }
                             ]
                           }
@@ -4876,38 +5058,12 @@
                                 "spec": {
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-36"
-                                  },
-                                  "height": 7,
-                                  "width": 12,
-                                  "x": 0,
-                                  "y": 0
-                                }
-                              },
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "element": {
-                                    "kind": "ElementReference",
-                                    "name": "panel-37"
-                                  },
-                                  "height": 7,
-                                  "width": 12,
-                                  "x": 12,
-                                  "y": 0
-                                }
-                              },
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "element": {
-                                    "kind": "ElementReference",
                                     "name": "panel-38"
                                   },
                                   "height": 7,
                                   "width": 12,
                                   "x": 0,
-                                  "y": 7
+                                  "y": 0
                                 }
                               },
                               {
@@ -4920,7 +5076,7 @@
                                   "height": 7,
                                   "width": 12,
                                   "x": 12,
-                                  "y": 7
+                                  "y": 0
                                 }
                               },
                               {
@@ -4929,6 +5085,32 @@
                                   "element": {
                                     "kind": "ElementReference",
                                     "name": "panel-40"
+                                  },
+                                  "height": 7,
+                                  "width": 12,
+                                  "x": 0,
+                                  "y": 7
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-41"
+                                  },
+                                  "height": 7,
+                                  "width": 12,
+                                  "x": 12,
+                                  "y": 7
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-42"
                                   },
                                   "height": 7,
                                   "width": 12,
@@ -4955,38 +5137,12 @@
                                 "spec": {
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-41"
-                                  },
-                                  "height": 7,
-                                  "width": 12,
-                                  "x": 0,
-                                  "y": 0
-                                }
-                              },
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "element": {
-                                    "kind": "ElementReference",
-                                    "name": "panel-42"
-                                  },
-                                  "height": 7,
-                                  "width": 12,
-                                  "x": 12,
-                                  "y": 0
-                                }
-                              },
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "element": {
-                                    "kind": "ElementReference",
                                     "name": "panel-43"
                                   },
                                   "height": 7,
                                   "width": 12,
                                   "x": 0,
-                                  "y": 7
+                                  "y": 0
                                 }
                               },
                               {
@@ -4999,7 +5155,7 @@
                                   "height": 7,
                                   "width": 12,
                                   "x": 12,
-                                  "y": 7
+                                  "y": 0
                                 }
                               },
                               {
@@ -5008,6 +5164,32 @@
                                   "element": {
                                     "kind": "ElementReference",
                                     "name": "panel-45"
+                                  },
+                                  "height": 7,
+                                  "width": 12,
+                                  "x": 0,
+                                  "y": 7
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-46"
+                                  },
+                                  "height": 7,
+                                  "width": 12,
+                                  "x": 12,
+                                  "y": 7
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-47"
                                   },
                                   "height": 7,
                                   "width": 12,
@@ -5047,7 +5229,7 @@
                                 "spec": {
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-46"
+                                    "name": "panel-48"
                                   },
                                   "height": 10,
                                   "width": 24,
@@ -5060,7 +5242,7 @@
                                 "spec": {
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-47"
+                                    "name": "panel-49"
                                   },
                                   "height": 10,
                                   "width": 24,
@@ -5087,7 +5269,7 @@
                                 "spec": {
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-48"
+                                    "name": "panel-50"
                                   },
                                   "height": 7,
                                   "width": 12,
@@ -5100,7 +5282,7 @@
                                 "spec": {
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-49"
+                                    "name": "panel-51"
                                   },
                                   "height": 7,
                                   "width": 12,
@@ -5113,7 +5295,7 @@
                                 "spec": {
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-50"
+                                    "name": "panel-52"
                                   },
                                   "height": 7,
                                   "width": 12,
@@ -5126,7 +5308,7 @@
                                 "spec": {
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-51"
+                                    "name": "panel-53"
                                   },
                                   "height": 7,
                                   "width": 12,
@@ -5166,38 +5348,12 @@
                                 "spec": {
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-52"
-                                  },
-                                  "height": 10,
-                                  "width": 12,
-                                  "x": 0,
-                                  "y": 0
-                                }
-                              },
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "element": {
-                                    "kind": "ElementReference",
-                                    "name": "panel-53"
-                                  },
-                                  "height": 10,
-                                  "width": 12,
-                                  "x": 12,
-                                  "y": 0
-                                }
-                              },
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "element": {
-                                    "kind": "ElementReference",
                                     "name": "panel-54"
                                   },
                                   "height": 10,
                                   "width": 12,
                                   "x": 0,
-                                  "y": 10
+                                  "y": 0
                                 }
                               },
                               {
@@ -5210,7 +5366,7 @@
                                   "height": 10,
                                   "width": 12,
                                   "x": 12,
-                                  "y": 10
+                                  "y": 0
                                 }
                               },
                               {
@@ -5223,7 +5379,7 @@
                                   "height": 10,
                                   "width": 12,
                                   "x": 0,
-                                  "y": 20
+                                  "y": 10
                                 }
                               },
                               {
@@ -5232,6 +5388,32 @@
                                   "element": {
                                     "kind": "ElementReference",
                                     "name": "panel-57"
+                                  },
+                                  "height": 10,
+                                  "width": 12,
+                                  "x": 12,
+                                  "y": 10
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-58"
+                                  },
+                                  "height": 10,
+                                  "width": 12,
+                                  "x": 0,
+                                  "y": 20
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "panel-59"
                                   },
                                   "height": 10,
                                   "width": 12,
@@ -5480,7 +5662,7 @@
             "group": "",
             "kind": "DataQuery",
             "spec": {
-              "query": "label_values(polylens2otel_collector_availability{tenant_id=~\"$tenant\"}, collector_id)",
+              "query": "label_values(polylens2otel_collector_availability{tenant_id=~\"$tenant\"}, io_m7kni_exporter_collector_name)",
               "refId": "collector"
             },
             "version": "v0"

@@ -558,7 +558,7 @@ def sample_age(row, at):
     return age
 
 
-def live_health(config, sha, at, expected_version, *, version_kind):
+def live_health(config, sha, at, expected_version, *, version_kind, collector_label):
     builds = prometheus(config, "timestamp(polylens2otel_build_info{labels})", at)
     require(
         len(builds) == 1 and builds[0]["metric"]["commit"] == sha,
@@ -578,8 +578,8 @@ def live_health(config, sha, at, expected_version, *, version_kind):
     )
     values, stamps = (prometheus(config, metric, at, build["version"]) for metric in metrics)
     names = ("job", "service_name", "service_version", "tenant_id")
-    by_id = {row["metric"]["collector_id"]: row for row in values}
-    stamps_by_id = {row["metric"]["collector_id"]: row for row in stamps}
+    by_id = {row["metric"][collector_label]: row for row in values}
+    stamps_by_id = {row["metric"][collector_label]: row for row in stamps}
     require(
         by_id
         and len(by_id) == len(values)
@@ -649,7 +649,16 @@ def verify(sha, mode, config):
         expected_version = edge_version(sha, identity)
         version_kind = "signed Edge version"
     at = cutoff or datetime.now(UTC)
-    health = live_health(config, sha, at, expected_version, version_kind=version_kind)
+    # The historical evidence was recorded before the collector label took its shared name.
+    collector_label = "collector_id" if cutoff else "io_m7kni_exporter_collector_name"
+    health = live_health(
+        config,
+        sha,
+        at,
+        expected_version,
+        version_kind=version_kind,
+        collector_label=collector_label,
+    )
     if not cutoff:
         require(
             registry.object("manifests", tag)[1] == digest and protected(sha),

@@ -23,7 +23,7 @@ func TestRunOnceRecoversPanicsAndRecordsAvailability(t *testing.T) {
 	if err := s.RunOnce(context.Background(), panicCollector{}); err == nil {
 		t.Fatal("panic was not surfaced as an error")
 	}
-	if !r.HasMetric("polylens2otel.collector.availability", map[string]string{"collector.id": "panic"}, 0) {
+	if !r.HasMetric("polylens2otel.collector.availability", map[string]string{"io.m7kni.exporter.collector.name": "panic"}, 0) {
 		t.Fatal("missing failed availability point")
 	}
 }

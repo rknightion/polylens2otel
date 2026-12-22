@@ -5,9 +5,11 @@
 [Weaver](https://github.com/open-telemetry/weaver) registry in `telemetry/registry`; this page and
 `internal/telemetry/semconv` are generated from it.
 
-A Prometheus-compatible backend shows a counter as `<name>_total` with dots turned into
-underscores; gauges keep their base name with dots turned into underscores. Every metric attribute
-below is a bounded enum or a configured low-cardinality name, so each is safe as a label.
+A Prometheus-compatible backend shows a counter as `<name>_total` and a histogram as `<name>_bucket`,
+`<name>_sum` and `<name>_count`, with dots turned into underscores. The exporter sends a unit only for
+the `io.m7kni.exporter.*` metrics, so only those gain a unit suffix, such as `_seconds`. Every metric
+attribute below is a bounded enum or a configured low-cardinality name, so each is safe as a label.
+`tenant.id` is also stamped on every metric by the exporter.
 
 ## Metrics
 

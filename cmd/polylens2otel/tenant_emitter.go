@@ -80,6 +80,14 @@ func (e *tenantEmitter) Counter(ctx context.Context, name string, value float64,
 	return errors.Join(errs...)
 }
 
+func (e *tenantEmitter) Histogram(ctx context.Context, name string, value float64, attrs ...telemetry.Attr) error {
+	var errs []error
+	for _, emitter := range e.scoped() {
+		errs = append(errs, emitter.Histogram(ctx, name, value, attrs...))
+	}
+	return errors.Join(errs...)
+}
+
 func (e *tenantEmitter) LogEvent(ctx context.Context, event, body string, ts time.Time, attrs ...telemetry.Attr) error {
 	var errs []error
 	for _, emitter := range e.scoped() {

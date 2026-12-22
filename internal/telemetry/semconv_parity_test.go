@@ -22,6 +22,9 @@ func TestSemconvMatchesPublishedSignalContract(t *testing.T) {
 
 	// Pin every emitted metric name so Weaver codegen never alters published series names.
 	gotMetrics := []string{
+		semconv.IoM7kniExporterCollectorLastSuccessTimestampName,
+		semconv.IoM7kniExporterCollectorDurationName,
+		semconv.IoM7kniExporterCollectorErrorsName,
 		semconv.PolylensDeviceConnectedName,
 		semconv.PolylensDeviceLastDetectedSecondsName,
 		semconv.PolylensDeviceLastConfigRequestSecondsName,
@@ -38,7 +41,6 @@ func TestSemconvMatchesPublishedSignalContract(t *testing.T) {
 		semconv.PolyphoneNetworkInfoName,
 		semconv.PolyphoneCallsName,
 		semconv.BuildInfoName,
-		semconv.CollectorDurationName,
 		semconv.CollectorAvailabilityName,
 		semconv.CollectorExpectedIntervalName,
 		semconv.HTTPClientRequestDurationName,
@@ -55,6 +57,9 @@ func TestSemconvMatchesPublishedSignalContract(t *testing.T) {
 		semconv.CheckpointPersistErrorsName,
 	}
 	wantMetrics := []string{
+		"io.m7kni.exporter.collector.last_success.timestamp",
+		"io.m7kni.exporter.collector.duration",
+		"io.m7kni.exporter.collector.errors",
 		"polylens.device.connected",
 		"polylens.device.last_detected_seconds",
 		"polylens.device.last_config_request_seconds",
@@ -71,7 +76,6 @@ func TestSemconvMatchesPublishedSignalContract(t *testing.T) {
 		"polyphone.network.info",
 		"polyphone.calls",
 		"polylens2otel.build_info",
-		"polylens2otel.collector.duration",
 		"polylens2otel.collector.availability",
 		"polylens2otel.collector.expected_interval",
 		"polylens2otel.http.client.request.duration",
@@ -119,7 +123,7 @@ func TestSemconvMatchesPublishedSignalContract(t *testing.T) {
 		string(semconv.StartedAtKey),
 		string(semconv.ParamKey),
 		string(semconv.SourceKey),
-		string(semconv.CollectorIDKey),
+		string(semconv.IoM7kniExporterCollectorNameKey),
 		string(semconv.EventNameKey),
 		string(semconv.ServiceNameKey),
 		string(semconv.DurationSecondsKey),
@@ -152,7 +156,7 @@ func TestSemconvMatchesPublishedSignalContract(t *testing.T) {
 		"started_at",
 		"param",
 		"source",
-		"collector.id",
+		"io.m7kni.exporter.collector.name",
 		"event.name",
 		"service.name",
 		"duration_seconds",
@@ -272,8 +276,16 @@ func TestSemconvMatchesSignalCatalogAndRegistry(t *testing.T) {
 	}
 
 	registryDir := filepath.Join(root, "telemetry", "registry")
-	assertSameStringSet(t, "attributes", generatedAttrs, parseYAMLValues(t, filepath.Join(registryDir, "attributes.yaml"), regexp.MustCompile(`^\s*-\s*id:\s*([A-Za-z0-9_.]+)\s*$`), "registry."))
-	assertSameStringSet(t, "metrics", generatedMetrics, parseYAMLValues(t, filepath.Join(registryDir, "metrics.yaml"), regexp.MustCompile(`^\s*metric_name:\s*([A-Za-z0-9_.]+)\s*$`), ""))
+	// shared.yaml imports the names every exporter uses; its one attribute group holds only the
+	// collector name.
+	shared := filepath.Join(registryDir, "shared.yaml")
+	sharedMetrics := parseYAMLValues(t, shared, regexp.MustCompile(`^\s*-\s*(io\.m7kni\.[A-Za-z0-9_.]+)\s*$`), "")
+	wantRegistryAttrs := append(parseYAMLValues(t, filepath.Join(registryDir, "attributes.yaml"), regexp.MustCompile(`^\s*-\s*id:\s*([A-Za-z0-9_.]+)\s*$`), "registry."), "io.m7kni.exporter.collector.name")
+	sort.Strings(wantRegistryAttrs)
+	assertSameStringSet(t, "attributes", generatedAttrs, wantRegistryAttrs)
+	wantRegistryMetrics := append(parseYAMLValues(t, filepath.Join(registryDir, "metrics.yaml"), regexp.MustCompile(`^\s*metric_name:\s*([A-Za-z0-9_.]+)\s*$`), ""), sharedMetrics...)
+	sort.Strings(wantRegistryMetrics)
+	assertSameStringSet(t, "metrics", generatedMetrics, wantRegistryMetrics)
 	assertSameStringSet(t, "spans", generatedSpans, parseYAMLValues(t, filepath.Join(registryDir, "spans.yaml"), regexp.MustCompile(`^\s*-\s*id:\s*span\.([A-Za-z0-9_.]+)\s*$`), ""))
 	assertSameStringSet(t, "events", generatedEvents, parseYAMLValues(t, filepath.Join(registryDir, "events.yaml"), regexp.MustCompile(`^\s*name:\s*([A-Za-z0-9_.]+)\s*$`), ""))
 }

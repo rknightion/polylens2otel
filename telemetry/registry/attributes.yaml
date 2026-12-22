@@ -18,11 +18,6 @@ groups:
         stability: development
         brief: Build timestamp of the running polylens2otel binary.
         examples: ["2026-01-01T00:00:00Z"]
-      - id: collector.id
-        type: string
-        stability: development
-        brief: Identifier of the scheduled collector.
-        examples: ["lens.devices", "phone.status", "selfobs.internal"]
       - id: commit
         type: string
         stability: development

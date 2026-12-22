@@ -15,9 +15,6 @@ const BuildKey = attribute.Key("build")
 // BuildDateKey is build.date: Build timestamp of the running polylens2otel binary.
 const BuildDateKey = attribute.Key("build.date")
 
-// CollectorIDKey is collector.id: Identifier of the scheduled collector.
-const CollectorIDKey = attribute.Key("collector.id")
-
 // CommitKey is commit: Git commit SHA of the running polylens2otel build.
 const CommitKey = attribute.Key("commit")
 
@@ -56,6 +53,9 @@ const DurationSecondsKey = attribute.Key("duration_seconds")
 
 // EventNameKey is event.name: OTLP log event name identifying the structured log record type.
 const EventNameKey = attribute.Key("event.name")
+
+// IoM7kniExporterCollectorNameKey is io.m7kni.exporter.collector.name: Name of the collector, the unit inside the exporter that fetches one area.
+const IoM7kniExporterCollectorNameKey = attribute.Key("io.m7kni.exporter.collector.name")
 
 // LabelKey is label: Configured display label for a phone line.
 const LabelKey = attribute.Key("label")
