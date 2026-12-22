@@ -332,16 +332,6 @@ groups:
         requirement_level: required
       - ref: date
         requirement_level: required
-  - id: metric.polylens2otel.collector.duration
-    type: metric
-    metric_name: polylens2otel.collector.duration
-    stability: development
-    brief: "Wall-clock duration of a scheduled collector run."
-    instrument: gauge
-    unit: "s"
-    attributes:
-      - ref: collector.id
-        requirement_level: required
   - id: metric.polylens2otel.collector.availability
     type: metric
     metric_name: polylens2otel.collector.availability
@@ -350,7 +340,7 @@ groups:
     instrument: gauge
     unit: "1"
     attributes:
-      - ref: collector.id
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
   - id: metric.polylens2otel.collector.expected_interval
     type: metric
@@ -360,7 +350,7 @@ groups:
     instrument: gauge
     unit: "s"
     attributes:
-      - ref: collector.id
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
   - id: metric.polylens2otel.http.client.request.duration
     type: metric
@@ -481,7 +471,7 @@ groups:
     attributes:
       - ref: tenant.id
         requirement_level: required
-      - ref: collector.id
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
   - id: metric.polylens2otel.ingest.source_records
     type: metric
@@ -493,7 +483,7 @@ groups:
     attributes:
       - ref: tenant.id
         requirement_level: required
-      - ref: collector.id
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
   - id: metric.polylens2otel.checkpoint.persist.errors
     type: metric
@@ -505,5 +495,5 @@ groups:
     attributes:
       - ref: tenant.id
         requirement_level: required
-      - ref: collector.id
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required

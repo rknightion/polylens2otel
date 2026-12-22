@@ -39,7 +39,31 @@ contract and must not group, alert, or join device metric series by IP address.
 
 ## Self-observability
 
-Self-observability uses the `polylens2otel.*` namespace. The generated dashboard accounts for every metric in `spec/signal-catalog.json`.
+Self-observability uses the `polylens2otel.*` namespace, except for the names every exporter shares, which
+come from the [shared registry](https://github.com/rknightion/.github/tree/main/telemetry/registry) under
+`io.m7kni.exporter.*`. The generated dashboard accounts for every metric in `spec/signal-catalog.json`.
+
+| OTLP metric | Prometheus name | What it means |
+| --- | --- | --- |
+| `io.m7kni.exporter.collector.last_success.timestamp` | `io_m7kni_exporter_collector_last_success_timestamp_seconds` | Unix time of the last successful run; absent until the first success |
+| `io.m7kni.exporter.collector.duration` | `io_m7kni_exporter_collector_duration_seconds` (histogram) | Time each run took, with `error.type` when it failed |
+| `io.m7kni.exporter.collector.errors` | `io_m7kni_exporter_collector_errors_total` | Failed runs, with `error.type` |
+
+All three, the other scheduler and ingest metrics and the collector spans name the collector with
+`io.m7kni.exporter.collector.name`. `error.type` is one of `timeout`, `canceled`, `panic` or `_OTHER`.
+A phone that cannot be reached is reported by `polyphone.api_state` and is not counted as an error.
+With several tenants, each collector run is recorded once for each tenant.
+
+## Upgrading from the old collector names
+
+The old names are gone, with no period with both. Update your own dashboards, alerts and recording rules.
+
+| Old OTLP name | New OTLP name | Old Prometheus name | New Prometheus name |
+| --- | --- | --- | --- |
+| `polylens2otel.collector.duration` (gauge) | `io.m7kni.exporter.collector.duration` (histogram) | `polylens2otel_collector_duration` | `io_m7kni_exporter_collector_duration_seconds_bucket`, `_sum`, `_count` |
+| attribute `collector.id` | attribute `io.m7kni.exporter.collector.name` | label `collector_id` | label `io_m7kni_exporter_collector_name` |
+
+The persisted call-record watermarks are unchanged, so an upgrade does not replay calls.
 
 ## Grafana dashboard
 

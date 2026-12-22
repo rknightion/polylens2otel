@@ -1,6 +1,9 @@
 {
   "schema_version": 1,
   "metrics": [
+    {"name":"io.m7kni.exporter.collector.last_success.timestamp","prometheus":"io_m7kni_exporter_collector_last_success_timestamp_seconds","kind":"gauge","owner":"L11"},
+    {"name":"io.m7kni.exporter.collector.duration","prometheus":"io_m7kni_exporter_collector_duration_seconds","kind":"histogram","owner":"L11"},
+    {"name":"io.m7kni.exporter.collector.errors","prometheus":"io_m7kni_exporter_collector_errors_total","kind":"counter","owner":"L11"},
     {"name":"polylens.device.connected","prometheus":"polylens_device_connected","kind":"gauge","owner":"L6"},
     {"name":"polylens.device.last_detected_seconds","prometheus":"polylens_device_last_detected_seconds","kind":"gauge","owner":"L6"},
     {"name":"polylens.device.last_config_request_seconds","prometheus":"polylens_device_last_config_request_seconds","kind":"gauge","owner":"L6"},
@@ -17,7 +20,6 @@
     {"name":"polyphone.network.info","prometheus":"polyphone_network_info","kind":"gauge","owner":"L10"},
     {"name":"polyphone.calls","prometheus":"polyphone_calls_total","kind":"counter","owner":"L10"},
     {"name":"polylens2otel.build_info","prometheus":"polylens2otel_build_info","kind":"gauge","owner":"L11"},
-    {"name":"polylens2otel.collector.duration","prometheus":"polylens2otel_collector_duration","kind":"gauge","owner":"L11"},
     {"name":"polylens2otel.collector.availability","prometheus":"polylens2otel_collector_availability","kind":"gauge","owner":"L11"},
     {"name":"polylens2otel.collector.expected_interval","prometheus":"polylens2otel_collector_expected_interval","kind":"gauge","owner":"L11"},
     {"name":"polylens2otel.http.client.request.duration","prometheus":"polylens2otel_http_client_request_duration","kind":"gauge","owner":"L11"},

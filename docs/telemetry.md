@@ -5,14 +5,19 @@ polylens2otel exports metrics, logs and traces over OTLP. The definitions live i
 [Weaver](https://github.com/open-telemetry/weaver) registry in `telemetry/registry`; this page and
 `internal/telemetry/semconv` are generated from it.
 
-A Prometheus-compatible backend shows a counter as `<name>_total` with dots turned into
-underscores; gauges keep their base name with dots turned into underscores. Every metric attribute
-below is a bounded enum or a configured low-cardinality name, so each is safe as a label.
+A Prometheus-compatible backend shows a counter as `<name>_total` and a histogram as `<name>_bucket`,
+`<name>_sum` and `<name>_count`, with dots turned into underscores. The exporter sends a unit only for
+the `io.m7kni.exporter.*` metrics, so only those gain a unit suffix, such as `_seconds`. Every metric
+attribute below is a bounded enum or a configured low-cardinality name, so each is safe as a label.
+`tenant.id` is also stamped on every metric by the exporter.
 
 ## Metrics
 
 | Metric | Instrument | Unit | Attributes | Description |
 | --- | --- | --- | --- | --- |
+| `io.m7kni.exporter.collector.duration` | histogram | `s` | `error.type`, `io.m7kni.exporter.collector.name` | Time one collection took, whether it succeeded or failed. |
+| `io.m7kni.exporter.collector.errors` | counter | `{error}` | `error.type`, `io.m7kni.exporter.collector.name` | Errors a collector met, including those that did not fail the whole collection. |
+| `io.m7kni.exporter.collector.last_success.timestamp` | gauge | `s` | `io.m7kni.exporter.collector.name` | Unix time at which the collector last finished a collection without failing. |
 | `polylens.device.active_calls` | gauge | `{call}` | `device.id`, `device.mac`, `device.model`, `device.name`, `site.name`, `state`, `tenant.id` | Active calls per device grouped by call state. |
 | `polylens.device.connected` | gauge | `1` | `device.id`, `device.mac`, `device.model`, `device.name`, `site.name`, `tenant.id` | Poly Lens device connection state (1 connected, 0 disconnected). |
 | `polylens.device.firmware_current` | gauge | `1` | `device.id`, `device.mac`, `device.model`, `device.name`, `site.name`, `tenant.id` | Whether the installed firmware matches the latest available version (1 current, 0 outdated). |
@@ -24,15 +29,14 @@ below is a bounded enum or a configured low-cardinality name, so each is safe as
 | `polylens2otel.auth.token.expires_seconds` | gauge | `s` | `source` | Lifetime in seconds returned on the latest Poly Lens token refresh. |
 | `polylens2otel.auth.token.refresh` | counter | `{refresh}` | `source` | Count of Poly Lens OAuth token refreshes. |
 | `polylens2otel.build_info` | gauge | `1` | `commit`, `date`, `version` | Exporter build metadata gauge. |
-| `polylens2otel.checkpoint.persist.errors` | counter | `{error}` | `collector.id`, `tenant.id` | Count of failures persisting collector watermark checkpoints. |
-| `polylens2otel.collector.availability` | gauge | `1` | `collector.id` | Outcome of the last scheduled collector run (1 succeeded, 0 failed). |
-| `polylens2otel.collector.duration` | gauge | `s` | `collector.id` | Wall-clock duration of a scheduled collector run. |
-| `polylens2otel.collector.expected_interval` | gauge | `s` | `collector.id` | Configured polling interval for a scheduled collector. |
+| `polylens2otel.checkpoint.persist.errors` | counter | `{error}` | `io.m7kni.exporter.collector.name`, `tenant.id` | Count of failures persisting collector watermark checkpoints. |
+| `polylens2otel.collector.availability` | gauge | `1` | `io.m7kni.exporter.collector.name` | Outcome of the last scheduled collector run (1 succeeded, 0 failed). |
+| `polylens2otel.collector.expected_interval` | gauge | `s` | `io.m7kni.exporter.collector.name` | Configured polling interval for a scheduled collector. |
 | `polylens2otel.http.client.request.duration` | gauge | `s` | `source` | Duration of outbound HTTP requests made by Lens and phone clients. |
 | `polylens2otel.http_4xx` | counter | `{response}` | `source` | Count of outbound HTTP 4xx responses by API source. |
 | `polylens2otel.http_5xx` | counter | `{response}` | `source` | Count of outbound HTTP 5xx responses by API source. |
-| `polylens2otel.ingest.emitted_points` | counter | `{record}` | `collector.id`, `tenant.id` | Count of ingested records emitted as OTLP log events. |
-| `polylens2otel.ingest.source_records` | counter | `{record}` | `collector.id`, `tenant.id` | Count of source records inspected by the Lens CDR collector. |
+| `polylens2otel.ingest.emitted_points` | counter | `{record}` | `io.m7kni.exporter.collector.name`, `tenant.id` | Count of ingested records emitted as OTLP log events. |
+| `polylens2otel.ingest.source_records` | counter | `{record}` | `io.m7kni.exporter.collector.name`, `tenant.id` | Count of source records inspected by the Lens CDR collector. |
 | `polylens2otel.stream.last_message_seconds` | gauge | `s` | `device.id`, `device.mac`, `device.model`, `device.name`, `site.name`, `tenant.id` | Reset to zero when a deviceStream device update message is received. |
 | `polylens2otel.stream.messages` | counter | `{message}` | `device.id`, `device.mac`, `device.model`, `device.name`, `site.name`, `tenant.id` | Count of deviceStream device update messages processed. |
 | `polylens2otel.stream.reconnects` | counter | `{reconnect}` |  | Count of Poly Lens deviceStream WebSocket reconnection attempts. |
@@ -53,7 +57,7 @@ Scheduled collector run for lens.active_calls.
 
 | Attribute | Requirement |
 | --- | --- |
-| `collector.id` | required |
+| `io.m7kni.exporter.collector.name` | required |
 
 ### `collector.lens.cdr` (internal)
 
@@ -61,7 +65,7 @@ Scheduled collector run for lens.cdr.
 
 | Attribute | Requirement |
 | --- | --- |
-| `collector.id` | required |
+| `io.m7kni.exporter.collector.name` | required |
 
 ### `collector.lens.devices` (internal)
 
@@ -69,7 +73,7 @@ Scheduled collector run for lens.devices.
 
 | Attribute | Requirement |
 | --- | --- |
-| `collector.id` | required |
+| `io.m7kni.exporter.collector.name` | required |
 
 ### `collector.lens.firmware` (internal)
 
@@ -77,7 +81,7 @@ Scheduled collector run for lens.firmware.
 
 | Attribute | Requirement |
 | --- | --- |
-| `collector.id` | required |
+| `io.m7kni.exporter.collector.name` | required |
 
 ### `collector.phone.call_logs` (internal)
 
@@ -85,7 +89,7 @@ Scheduled collector run for phone.call_logs.
 
 | Attribute | Requirement |
 | --- | --- |
-| `collector.id` | required |
+| `io.m7kni.exporter.collector.name` | required |
 
 ### `collector.phone.config` (internal)
 
@@ -93,7 +97,7 @@ Scheduled collector run for phone.config.
 
 | Attribute | Requirement |
 | --- | --- |
-| `collector.id` | required |
+| `io.m7kni.exporter.collector.name` | required |
 
 ### `collector.phone.lines` (internal)
 
@@ -101,7 +105,7 @@ Scheduled collector run for phone.lines.
 
 | Attribute | Requirement |
 | --- | --- |
-| `collector.id` | required |
+| `io.m7kni.exporter.collector.name` | required |
 
 ### `collector.phone.network_info` (internal)
 
@@ -109,7 +113,7 @@ Scheduled collector run for phone.network_info.
 
 | Attribute | Requirement |
 | --- | --- |
-| `collector.id` | required |
+| `io.m7kni.exporter.collector.name` | required |
 
 ### `collector.phone.status` (internal)
 
@@ -117,7 +121,7 @@ Scheduled collector run for phone.status.
 
 | Attribute | Requirement |
 | --- | --- |
-| `collector.id` | required |
+| `io.m7kni.exporter.collector.name` | required |
 
 ### `collector.selfobs.internal` (internal)
 
@@ -125,7 +129,7 @@ Scheduled collector run for selfobs.internal.
 
 | Attribute | Requirement |
 | --- | --- |
-| `collector.id` | required |
+| `io.m7kni.exporter.collector.name` | required |
 
 ### `http.client.request` (client)
 
@@ -202,11 +206,6 @@ Type `string`, for example `1321`.
 Build timestamp of the running polylens2otel binary.
 Type `string`, for example `2026-01-01T00:00:00Z`.
 
-### `collector.id`
-
-Identifier of the scheduled collector.
-Type `string`, for example `lens.devices`.
-
 ### `commit`
 
 Git commit SHA of the running polylens2otel build.
@@ -271,6 +270,11 @@ Type `string`, for example `42`.
 
 OTLP log event name identifying the structured log record type.
 Type `string`, for example `polylens.cdr`.
+
+### `io.m7kni.exporter.collector.name`
+
+Name of the collector, the unit inside the exporter that fetches one area.
+Type `string`, for example `devices`.
 
 ### `label`
 

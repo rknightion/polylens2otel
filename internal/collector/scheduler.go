@@ -2,10 +2,14 @@ package collector
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"sync"
 	"time"
+
+	otelsemconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 
 	"github.com/rknightion/polylens2otel/internal/telemetry"
 	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
@@ -43,17 +47,25 @@ func (s *Scheduler) loop(ctx context.Context, c Collector) {
 }
 func (s *Scheduler) RunOnce(ctx context.Context, c Collector) (err error) {
 	started := time.Now()
-	attrs := []telemetry.Attr{{Key: string(semconv.CollectorIDKey), Value: c.ID()}}
+	attrs := []telemetry.Attr{{Key: string(semconv.IoM7kniExporterCollectorNameKey), Value: c.ID()}}
 	spanCtx, end := s.emitter.StartSpan(ctx, "collector."+c.ID(), attrs...)
 	success := 0.0
+	panicked := false
 	defer func() {
 		if v := recover(); v != nil {
 			err = fmt.Errorf("collector %s panic: %v", c.ID(), v)
+			panicked = true
 		}
 		if err == nil {
 			success = 1
+			_ = s.emitter.Gauge(ctx, semconv.IoM7kniExporterCollectorLastSuccessTimestampName, float64(time.Now().UnixNano())/1e9, attrs...)
 		}
-		_ = s.emitter.Gauge(ctx, semconv.CollectorDurationName, time.Since(started).Seconds(), attrs...)
+		outcome := attrs
+		if err != nil {
+			outcome = append(outcome[:len(outcome):len(outcome)], telemetry.Attr{Key: string(otelsemconv.ErrorTypeKey), Value: errorType(err, panicked)})
+			_ = s.emitter.Counter(ctx, semconv.IoM7kniExporterCollectorErrorsName, 1, outcome...)
+		}
+		_ = s.emitter.Histogram(ctx, semconv.IoM7kniExporterCollectorDurationName, time.Since(started).Seconds(), outcome...)
 		_ = s.emitter.Gauge(ctx, semconv.CollectorAvailabilityName, success, attrs...)
 		_ = s.emitter.Gauge(ctx, semconv.CollectorExpectedIntervalName, c.Interval().Seconds(), attrs...)
 		end(err)
@@ -62,4 +74,19 @@ func (s *Scheduler) RunOnce(ctx context.Context, c Collector) (err error) {
 		}
 	}()
 	return c.Collect(spanCtx, s.emitter)
+}
+
+// errorType names a failed run's error.type from a fixed set, so that it is safe as a label.
+func errorType(err error, panicked bool) string {
+	var netErr net.Error
+	switch {
+	case panicked:
+		return "panic"
+	case errors.Is(err, context.Canceled):
+		return "canceled"
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
+		return "timeout"
+	default:
+		return otelsemconv.ErrorTypeOther.Value.AsString()
+	}
 }

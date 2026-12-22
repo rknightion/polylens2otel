@@ -34,6 +34,9 @@ func (r *instrumentRecorder) Gauge(_ context.Context, name string, value float64
 func (r *instrumentRecorder) Counter(ctx context.Context, name string, value float64, attrs ...Attr) error {
 	return r.Gauge(ctx, name, value, attrs...)
 }
+func (r *instrumentRecorder) Histogram(ctx context.Context, name string, value float64, attrs ...Attr) error {
+	return r.Gauge(ctx, name, value, attrs...)
+}
 func (*instrumentRecorder) LogEvent(context.Context, string, string, time.Time, ...Attr) error {
 	return nil
 }

@@ -62,6 +62,10 @@ class GeneratedArtefactTests(unittest.TestCase):
     def test_catalog_prometheus_names_follow_the_exported_normalization_contract(self):
         for metric in build_dashboard.catalog()["metrics"]:
             expected = metric["name"].replace(".", "_")
+            # Only the shared names are sent with a unit, so only they gain its suffix
+            # (.github/telemetry-names.md). The errors unit is an annotation and adds none.
+            if metric["name"].startswith("io.m7kni.") and metric["kind"] != "counter":
+                expected += "_seconds"
             if metric["kind"] == "counter":
                 expected += "_total"
             self.assertEqual(metric["prometheus"], expected, metric["name"])
@@ -131,7 +135,7 @@ class GeneratedArtefactTests(unittest.TestCase):
             self.assertEqual(panel["spec"]["vizConfig"]["group"], "table")
         for title in ["Collector p95 duration", "Collector run rate"]:
             query = self._queries(self._panel(dashboard, title))[0]["query"]
-            self.assertIn("span.collector.id", query)
+            self.assertIn("span.io.m7kni.exporter.collector.name", query)
             self.assertIn("$collector", query)
 
     def test_collector_trace_queries_use_a_serialization_safe_dot_regex(self):

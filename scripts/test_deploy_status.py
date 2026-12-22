@@ -230,7 +230,9 @@ class DeploymentEvidence(unittest.TestCase):
             value = when - self.age
         else:
             self.assertIn(f'service_version="{self.labels["service_version"]}"', query)
-            labels = {**self.labels, "collector_id": "synthetic"}
+            historical = when == deploy.utc(deploy.BOOTSTRAP_AT).timestamp()
+            label = "collector_id" if historical else "io_m7kni_exporter_collector_name"
+            labels = {**self.labels, label: "synthetic"}
             if "timestamp(" in query:
                 labels.update(self.stamp_labels)
                 value = when - self.age

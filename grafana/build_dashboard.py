@@ -15,7 +15,12 @@ WAIVERS = ROOT / "grafana" / "waivers.json"
 PROM = {"prometheus": "${ds_prometheus}"}
 TENANT = 'tenant_id=~"$tenant"'
 FLEET = TENANT + ',site_name=~"$site",device_name=~"$device"'
-COLLECTOR = TENANT + ',collector_id=~"$collector"'
+COLLECTOR_LABEL = "io_m7kni_exporter_collector_name"
+COLLECTOR = TENANT + f',{COLLECTOR_LABEL}=~"$collector"'
+COLLECTOR_LEGEND = f"{{{{{COLLECTOR_LABEL}}}}}"
+DURATION = "io_m7kni_exporter_collector_duration_seconds"
+LAST_SUCCESS = "io_m7kni_exporter_collector_last_success_timestamp_seconds"
+ERRORS = "io_m7kni_exporter_collector_errors_total"
 
 TS_CUSTOM = {
     "drawStyle": "line",
@@ -46,6 +51,15 @@ def _gauge(expr: str) -> str:
 def _counter_rate(expr: str) -> str:
     """Combine counter rates across a process replacement without a reset spike."""
     return f"sum without (service_version) (rate({expr}[$__rate_interval]))"
+
+
+def _mean_duration() -> str:
+    """Mean collection time since the process started, so that daily collectors still show."""
+    total, count = (
+        f"sum by ({COLLECTOR_LABEL}) ({_gauge(f'{DURATION}_{part}{{{COLLECTOR}}}')})"
+        for part in ("sum", "count")
+    )
+    return f"{total} / {count}"
 
 
 def _current_total(expr: str) -> str:
@@ -155,7 +169,7 @@ def _variables() -> list[dict]:
         v2.query_variable(
             "collector",
             "Collector",
-            'label_values(polylens2otel_collector_availability{tenant_id=~"$tenant"}, collector_id)',
+            'label_values(polylens2otel_collector_availability{tenant_id=~"$tenant"}, io_m7kni_exporter_collector_name)',
         ),
     ]
 
@@ -234,12 +248,12 @@ def _overview(builder: v2.Builder) -> dict:
             "Collector duration vs expected interval",
             [
                 v2.prometheus(
-                    _gauge(f"polylens2otel_collector_duration{{{COLLECTOR}}}"),
-                    "{{collector_id}} duration",
+                    _mean_duration(),
+                    f"{COLLECTOR_LEGEND} mean duration",
                 ),
                 v2.prometheus(
                     _gauge(f"polylens2otel_collector_expected_interval{{{COLLECTOR}}}"),
-                    "{{collector_id}} interval",
+                    f"{COLLECTOR_LEGEND} interval",
                 ),
             ],
             unit="s",
@@ -564,7 +578,7 @@ def _self_o11y(builder: v2.Builder) -> dict:
                         [
                             v2.prometheus(
                                 _gauge(f"polylens2otel_collector_availability{{{COLLECTOR}}}"),
-                                "{{collector_id}}",
+                                COLLECTOR_LEGEND,
                             )
                         ],
                         unit="bool",
@@ -572,13 +586,32 @@ def _self_o11y(builder: v2.Builder) -> dict:
                     _ts(
                         builder,
                         "Collector duration",
+                        [v2.prometheus(_mean_duration(), COLLECTOR_LEGEND)],
+                        unit="s",
+                        description="Mean time per collection since the exporter started.",
+                    ),
+                    _ts(
+                        builder,
+                        "Time since last successful collection",
                         [
                             v2.prometheus(
-                                _gauge(f"polylens2otel_collector_duration{{{COLLECTOR}}}"),
-                                "{{collector_id}}",
+                                f"time() - max by ({COLLECTOR_LABEL}) ({LAST_SUCCESS}{{{COLLECTOR}}})",
+                                COLLECTOR_LEGEND,
                             )
                         ],
                         unit="s",
+                        description="A collector with no line has not succeeded since the exporter started.",
+                    ),
+                    _ts(
+                        builder,
+                        "Collector errors",
+                        [
+                            v2.prometheus(
+                                _counter_rate(f"{ERRORS}{{{COLLECTOR}}}"),
+                                f"{COLLECTOR_LEGEND} {{{{error_type}}}}",
+                            )
+                        ],
+                        unit="ops",
                     ),
                     _ts(
                         builder,
@@ -586,7 +619,7 @@ def _self_o11y(builder: v2.Builder) -> dict:
                         [
                             v2.prometheus(
                                 _gauge(f"polylens2otel_collector_expected_interval{{{COLLECTOR}}}"),
-                                "{{collector_id}}",
+                                COLLECTOR_LEGEND,
                             )
                         ],
                         unit="s",
@@ -703,13 +736,13 @@ def _self_o11y(builder: v2.Builder) -> dict:
                                 _counter_rate(
                                     f"polylens2otel_ingest_emitted_points_total{{{COLLECTOR}}}"
                                 ),
-                                "{{collector_id}} emitted",
+                                f"{COLLECTOR_LEGEND} emitted",
                             ),
                             v2.prometheus(
                                 _counter_rate(
                                     f"polylens2otel_ingest_source_records_total{{{COLLECTOR}}}"
                                 ),
-                                "{{collector_id}} source",
+                                f"{COLLECTOR_LEGEND} source",
                             ),
                         ],
                         unit="ops",
@@ -722,7 +755,7 @@ def _self_o11y(builder: v2.Builder) -> dict:
                                 _counter_rate(
                                     f"polylens2otel_checkpoint_persist_errors_total{{{COLLECTOR}}}"
                                 ),
-                                "{{collector_id}}",
+                                COLLECTOR_LEGEND,
                             )
                         ],
                         unit="ops",
@@ -735,7 +768,7 @@ def _self_o11y(builder: v2.Builder) -> dict:
 
 def _traces(builder: v2.Builder) -> dict:
     tenant_trace = 'span.tenant.id =~ "$tenant"'
-    collector_trace = f'{tenant_trace} && span.collector.id =~ "$collector"'
+    collector_trace = f'{tenant_trace} && span.io.m7kni.exporter.collector.name =~ "$collector"'
     return v2.tab(
         "Traces",
         [
@@ -776,7 +809,7 @@ def _traces(builder: v2.Builder) -> dict:
                         "Collector p95 duration",
                         [
                             v2.tempo(
-                                f'{{ resource.service.name = "polylens2otel" && name =~ "collector[.].+" && {collector_trace} }} | quantile_over_time(duration, 0.95) by (span.collector.id)'
+                                f'{{ resource.service.name = "polylens2otel" && name =~ "collector[.].+" && {collector_trace} }} | quantile_over_time(duration, 0.95) by (span.io.m7kni.exporter.collector.name)'
                             )
                         ],
                         unit="s",
@@ -796,7 +829,7 @@ def _traces(builder: v2.Builder) -> dict:
                         "Collector run rate",
                         [
                             v2.tempo(
-                                f'{{ resource.service.name = "polylens2otel" && name =~ "collector[.].+" && {collector_trace} }} | rate() by (span.collector.id)'
+                                f'{{ resource.service.name = "polylens2otel" && name =~ "collector[.].+" && {collector_trace} }} | rate() by (span.io.m7kni.exporter.collector.name)'
                             )
                         ],
                         unit="ops",

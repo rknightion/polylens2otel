@@ -5,7 +5,7 @@ groups:
     stability: development
     brief: "Scheduled collector run for lens.active_calls."
     attributes:
-      - ref: collector.id
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
   - id: span.collector.lens.cdr
     type: span
@@ -13,7 +13,7 @@ groups:
     stability: development
     brief: "Scheduled collector run for lens.cdr."
     attributes:
-      - ref: collector.id
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
   - id: span.collector.lens.devices
     type: span
@@ -21,7 +21,7 @@ groups:
     stability: development
     brief: "Scheduled collector run for lens.devices."
     attributes:
-      - ref: collector.id
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
   - id: span.collector.lens.firmware
     type: span
@@ -29,7 +29,7 @@ groups:
     stability: development
     brief: "Scheduled collector run for lens.firmware."
     attributes:
-      - ref: collector.id
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
   - id: span.collector.phone.call_logs
     type: span
@@ -37,7 +37,7 @@ groups:
     stability: development
     brief: "Scheduled collector run for phone.call_logs."
     attributes:
-      - ref: collector.id
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
   - id: span.collector.phone.config
     type: span
@@ -45,7 +45,7 @@ groups:
     stability: development
     brief: "Scheduled collector run for phone.config."
     attributes:
-      - ref: collector.id
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
   - id: span.collector.phone.lines
     type: span
@@ -53,7 +53,7 @@ groups:
     stability: development
     brief: "Scheduled collector run for phone.lines."
     attributes:
-      - ref: collector.id
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
   - id: span.collector.phone.network_info
     type: span
@@ -61,7 +61,7 @@ groups:
     stability: development
     brief: "Scheduled collector run for phone.network_info."
     attributes:
-      - ref: collector.id
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
   - id: span.collector.phone.status
     type: span
@@ -69,7 +69,7 @@ groups:
     stability: development
     brief: "Scheduled collector run for phone.status."
     attributes:
-      - ref: collector.id
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
   - id: span.collector.selfobs.internal
     type: span
@@ -77,7 +77,7 @@ groups:
     stability: development
     brief: "Scheduled collector run for selfobs.internal."
     attributes:
-      - ref: collector.id
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
   - id: span.http.client.request
     type: span

@@ -22,13 +22,14 @@ type otelEmitter struct {
 	shared *instruments
 }
 type instruments struct {
-	mu       sync.Mutex
-	gauges   map[string]metric.Float64Gauge
-	counters map[string]metric.Float64Counter
+	mu         sync.Mutex
+	gauges     map[string]metric.Float64Gauge
+	counters   map[string]metric.Float64Counter
+	histograms map[string]metric.Float64Histogram
 }
 
 func NewEmitter(m metric.Meter, l otellog.Logger, t trace.Tracer) Emitter {
-	return &otelEmitter{meter: m, logger: l, tracer: t, shared: &instruments{gauges: map[string]metric.Float64Gauge{}, counters: map[string]metric.Float64Counter{}}}
+	return &otelEmitter{meter: m, logger: l, tracer: t, shared: &instruments{gauges: map[string]metric.Float64Gauge{}, counters: map[string]metric.Float64Counter{}, histograms: map[string]metric.Float64Histogram{}}}
 }
 func (e *otelEmitter) attrs(extra []Attr) []attribute.KeyValue {
 	all := append(append([]Attr(nil), e.base...), extra...)
@@ -45,7 +46,7 @@ func (e *otelEmitter) Gauge(ctx context.Context, name string, value float64, att
 	g := e.shared.gauges[name]
 	var err error
 	if g == nil {
-		g, err = e.meter.Float64Gauge(name)
+		g, err = e.meter.Float64Gauge(name, gaugeOptions(name)...)
 		if err == nil {
 			e.shared.gauges[name] = g
 		}
@@ -62,7 +63,7 @@ func (e *otelEmitter) Counter(ctx context.Context, name string, value float64, a
 	c := e.shared.counters[name]
 	var err error
 	if c == nil {
-		c, err = e.meter.Float64Counter(name)
+		c, err = e.meter.Float64Counter(name, counterOptions(name)...)
 		if err == nil {
 			e.shared.counters[name] = c
 		}
@@ -74,6 +75,58 @@ func (e *otelEmitter) Counter(ctx context.Context, name string, value float64, a
 	c.Add(ctx, value, metric.WithAttributes(e.attrs(attrs)...))
 	return nil
 }
+func (e *otelEmitter) Histogram(ctx context.Context, name string, value float64, attrs ...Attr) error {
+	e.shared.mu.Lock()
+	h := e.shared.histograms[name]
+	var err error
+	if h == nil {
+		h, err = e.meter.Float64Histogram(name, histogramOptions(name)...)
+		if err == nil {
+			e.shared.histograms[name] = h
+		}
+	}
+	e.shared.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	h.Record(ctx, value, metric.WithAttributes(e.attrs(attrs)...))
+	return nil
+}
+
+// Only the shared io.m7kni.exporter instruments carry a unit and description. Adding them to the
+// older instruments would add Prometheus unit suffixes and so rename their series.
+func gaugeOptions(name string) []metric.Float64GaugeOption {
+	if name != semconv.IoM7kniExporterCollectorLastSuccessTimestampName {
+		return nil
+	}
+	return []metric.Float64GaugeOption{
+		metric.WithUnit(semconv.IoM7kniExporterCollectorLastSuccessTimestampUnit),
+		metric.WithDescription(semconv.IoM7kniExporterCollectorLastSuccessTimestampDescription),
+	}
+}
+
+func counterOptions(name string) []metric.Float64CounterOption {
+	if name != semconv.IoM7kniExporterCollectorErrorsName {
+		return nil
+	}
+	return []metric.Float64CounterOption{
+		metric.WithUnit(semconv.IoM7kniExporterCollectorErrorsUnit),
+		metric.WithDescription(semconv.IoM7kniExporterCollectorErrorsDescription),
+	}
+}
+
+func histogramOptions(name string) []metric.Float64HistogramOption {
+	if name != semconv.IoM7kniExporterCollectorDurationName {
+		return nil
+	}
+	return []metric.Float64HistogramOption{
+		metric.WithUnit(semconv.IoM7kniExporterCollectorDurationUnit),
+		metric.WithDescription(semconv.IoM7kniExporterCollectorDurationDescription),
+		// The SDK's default boundaries are meant for milliseconds.
+		metric.WithExplicitBucketBoundaries(0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120),
+	}
+}
+
 func (e *otelEmitter) LogEvent(ctx context.Context, event, body string, ts time.Time, attrs ...Attr) error {
 	if ts.IsZero() {
 		return ErrMissingTimestamp

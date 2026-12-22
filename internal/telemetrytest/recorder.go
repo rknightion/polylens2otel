@@ -47,6 +47,9 @@ func (r *Recorder) Gauge(_ context.Context, n string, v float64, a ...telemetry.
 func (r *Recorder) Counter(c context.Context, n string, v float64, a ...telemetry.Attr) error {
 	return r.Gauge(c, n, v, a...)
 }
+func (r *Recorder) Histogram(c context.Context, n string, v float64, a ...telemetry.Attr) error {
+	return r.Gauge(c, n, v, a...)
+}
 func (r *Recorder) LogEvent(_ context.Context, e, b string, t time.Time, a ...telemetry.Attr) error {
 	if t.IsZero() {
 		return telemetry.ErrMissingTimestamp

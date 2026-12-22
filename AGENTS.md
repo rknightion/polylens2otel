@@ -74,7 +74,8 @@ Cross a seam and two packages start disagreeing about the same name.
 - Precedence is defaults, then YAML, then `PL2O_` environment variables with **double underscores**
   for nesting (`PL2O_OTLP__ENDPOINT`). Secrets are environment-only and never enter a YAML file.
 - Lens signals are `polylens.*`, phone REST signals are `polyphone.*`, self-observability is
-  `polylens2otel.*`.
+  `polylens2otel.*`, apart from the shared `io.m7kni.exporter.*` names imported in
+  `telemetry/registry/shared.yaml`.
 - `tenant.id` is stamped at the Emitter boundary and nowhere else.
 - CDRs are OTLP logs whose attributes arrive as Loki **structured metadata**, not stream labels. Only
   `service_name` is a stream label, so `{event_name="polylens.cdr"}` matches zero rows silently -
