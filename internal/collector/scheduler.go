@@ -48,7 +48,12 @@ func (s *Scheduler) loop(ctx context.Context, c Collector) {
 func (s *Scheduler) RunOnce(ctx context.Context, c Collector) (err error) {
 	started := time.Now()
 	attrs := []telemetry.Attr{{Key: string(semconv.IoM7kniExporterCollectorNameKey), Value: c.ID()}}
-	spanCtx, end := s.emitter.StartSpan(ctx, "collector."+c.ID(), attrs...)
+	// Scope run telemetry without changing how collectors route the data they collect.
+	runEmitter := s.emitter
+	if scoped, ok := c.(interface{ TenantID() string }); ok {
+		runEmitter = runEmitter.WithTenant(scoped.TenantID())
+	}
+	spanCtx, end := runEmitter.StartSpan(ctx, "collector."+c.ID(), attrs...)
 	success := 0.0
 	panicked := false
 	defer func() {
@@ -58,16 +63,16 @@ func (s *Scheduler) RunOnce(ctx context.Context, c Collector) (err error) {
 		}
 		if err == nil {
 			success = 1
-			_ = s.emitter.Gauge(ctx, semconv.IoM7kniExporterCollectorLastSuccessTimestampName, float64(time.Now().UnixNano())/1e9, attrs...)
+			_ = runEmitter.Gauge(ctx, semconv.IoM7kniExporterCollectorLastSuccessTimestampName, float64(time.Now().UnixNano())/1e9, attrs...)
 		}
 		outcome := attrs
 		if err != nil {
 			outcome = append(outcome[:len(outcome):len(outcome)], telemetry.Attr{Key: string(otelsemconv.ErrorTypeKey), Value: errorType(err, panicked)})
-			_ = s.emitter.Counter(ctx, semconv.IoM7kniExporterCollectorErrorsName, 1, outcome...)
+			_ = runEmitter.Counter(ctx, semconv.IoM7kniExporterCollectorErrorsName, 1, outcome...)
 		}
-		_ = s.emitter.Histogram(ctx, semconv.IoM7kniExporterCollectorDurationName, time.Since(started).Seconds(), outcome...)
-		_ = s.emitter.Gauge(ctx, semconv.CollectorAvailabilityName, success, attrs...)
-		_ = s.emitter.Gauge(ctx, semconv.CollectorExpectedIntervalName, c.Interval().Seconds(), attrs...)
+		_ = runEmitter.Histogram(ctx, semconv.IoM7kniExporterCollectorDurationName, time.Since(started).Seconds(), outcome...)
+		_ = runEmitter.Gauge(ctx, semconv.CollectorAvailabilityName, success, attrs...)
+		_ = runEmitter.Gauge(ctx, semconv.CollectorExpectedIntervalName, c.Interval().Seconds(), attrs...)
 		end(err)
 		if err != nil {
 			s.logger.Warn("collector run failed", "collector", c.ID(), "error", err)

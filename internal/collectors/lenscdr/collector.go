@@ -71,6 +71,9 @@ func New(client QueryClient, stateDir, tenantID string) *Collector {
 func (c *Collector) ID() string              { return collectorID }
 func (c *Collector) Interval() time.Duration { return c.interval }
 
+// TenantID identifies the tenant that owns this collector's runs.
+func (c *Collector) TenantID() string { return c.tenantID }
+
 // Collect obtains every available page. The API supplies no totalCount, so
 // pagination stops only when hasNextPage is false.
 func (c *Collector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
