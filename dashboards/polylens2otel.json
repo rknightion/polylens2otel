@@ -2933,10 +2933,10 @@
               "transformations": []
             }
           },
-          "description": "",
+          "description": "The exporter records zero seconds when it receives a device stream update. The value does not measure elapsed time between messages.",
           "id": 45,
           "links": [],
-          "title": "Time since stream message",
+          "title": "Stream message reset to zero",
           "vizConfig": {
             "group": "timeseries",
             "kind": "VizConfig",
