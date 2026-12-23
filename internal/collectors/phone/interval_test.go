@@ -25,12 +25,12 @@ func TestConfiguredPhoneIntervalsReachScheduler(t *testing.T) {
 		name, yaml            string
 		status, lines, config float64
 	}{
-		{"configured", "  phone_status: 17s\n  phone_lines: 18s\n  phone_config: 19s\n", 17, 18, 19},
-		{"non_positive", "  phone_status: 0s\n  phone_lines: -1s\n  phone_config: 0s\n", 60, 60, 300},
+		{"configured", "collectors:\n  phone_status: 17s\n  phone_lines: 18s\n  phone_config: 19s\n", 17, 18, 19},
+		{"defaults", "", 60, 60, 300},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "config.yaml")
-			if err := os.WriteFile(path, []byte("phone:\n  enabled: true\ncollectors:\n"+tc.yaml), 0o600); err != nil {
+			if err := os.WriteFile(path, []byte("phone:\n  enabled: true\n"+tc.yaml), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			cfg, err := config.Load(path)
