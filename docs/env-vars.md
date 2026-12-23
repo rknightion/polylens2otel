@@ -12,10 +12,10 @@ Configuration precedence is defaults, YAML, then `PL2O_` environment variables. 
 | Key | Type | Default | Environment | Secret | Required | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | `cardinality.max_devices` | `int` | `500` | `PL2O_CARDINALITY__MAX_DEVICES` | No | Optional | Maximum devices represented by the exporter; must be positive. |
-| `collectors.lens_active_calls` | `duration` | `1m0s` | `PL2O_COLLECTORS__LENS_ACTIVE_CALLS` | No | Optional | Polling interval for Lens active calls. |
-| `collectors.lens_cdr` | `duration` | `1h0m0s` | `PL2O_COLLECTORS__LENS_CDR` | No | Optional | Polling interval for Lens CDR logs. |
-| `collectors.lens_devices` | `duration` | `1m0s` | `PL2O_COLLECTORS__LENS_DEVICES` | No | Optional | Polling interval for Lens device inventory. |
-| `collectors.lens_firmware` | `duration` | `24h0m0s` | `PL2O_COLLECTORS__LENS_FIRMWARE` | No | Optional | Polling interval for Lens firmware inventory. |
+| `collectors.lens_active_calls` | `duration` | `1m0s` | `PL2O_COLLECTORS__LENS_ACTIVE_CALLS` | No | Optional | Polling interval for Lens active calls. Must be positive when Lens collection is enabled. |
+| `collectors.lens_cdr` | `duration` | `1h0m0s` | `PL2O_COLLECTORS__LENS_CDR` | No | Optional | Polling interval for Lens CDR logs. Must be positive when Lens collection is enabled. |
+| `collectors.lens_devices` | `duration` | `1m0s` | `PL2O_COLLECTORS__LENS_DEVICES` | No | Optional | Polling interval for Lens device inventory. Must be positive when Lens collection is enabled. |
+| `collectors.lens_firmware` | `duration` | `24h0m0s` | `PL2O_COLLECTORS__LENS_FIRMWARE` | No | Optional | Polling interval for Lens firmware inventory. Must be positive when Lens collection is enabled. |
 | `collectors.phone_call_logs` | `duration` | `5m0s` | `PL2O_COLLECTORS__PHONE_CALL_LOGS` | No | Optional | Polling interval for phone call logs. |
 | `collectors.phone_config` | `duration` | `5m0s` | `PL2O_COLLECTORS__PHONE_CONFIG` | No | Optional | Polling interval for phone configuration. |
 | `collectors.phone_lines` | `duration` | `1m0s` | `PL2O_COLLECTORS__PHONE_LINES` | No | Optional | Polling interval for phone lines. |
