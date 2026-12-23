@@ -20,6 +20,8 @@ The generated [environment reference](env-vars.md) describes every key.
 
 Set `lens.tenants` to a list of tenant IDs. Leave it empty to query the tenant list and discover them. Every emitted metric, log and span receives `tenant.id` at the telemetry boundary.
 
+The exporter trims whitespace from configured IDs, ignores blank entries and keeps the first occurrence of each ID. Before upgrading, replace a list containing only blank entries with valid IDs or an empty list. Otherwise, the exporter rejects the configuration at startup.
+
 Lens collection is enabled when both `lens.client_id` and `lens.client_secret` are set. They must be configured together. When both are absent, Lens polling, CDR collection and streaming are disabled; the exporter continues with self-observability and any explicit static phone targets.
 
 Before upgrading, set all Lens collector intervals to positive durations when Lens collection is enabled. The exporter rejects a zero or negative interval at startup; see the [environment reference](env-vars.md) for the affected settings.
@@ -36,7 +38,7 @@ phone:
 
 The exporter does not scan. It contacts only the Lens-provided address or the operator's override. Before any password is sent, the phone certificate CN must match the Lens MAC address.
 
-For phone-only operation without Lens credentials, each target key must instead be the certificate's 12-hex-digit MAC. Only static targets are contacted, `phone.auth.password` supplies the fallback credential, and the default policy lookup records `polylens2otel.api.unexpected` before using that fallback. Configure zero or one `lens.tenants` entry; an empty list stamps the reserved `_discovery` tenant.
+For phone-only operation without Lens credentials, each target key must instead be the certificate's 12-hex-digit MAC. Only static targets are contacted, `phone.auth.password` supplies the fallback credential, and the default policy lookup records `polylens2otel.api.unexpected` before using that fallback. Configure zero or one distinct `lens.tenants` ID after normalisation; an empty list stamps the reserved `_discovery` tenant.
 
 If you enable phone collection, replace any zero or negative status, lines or configuration polling interval before upgrading. Omit the setting to keep its default, or set a positive duration as listed in the [environment reference](env-vars.md). Otherwise, the exporter refuses to start.
 

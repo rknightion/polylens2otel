@@ -94,6 +94,7 @@ a compact health row for each selected device.
 
 Collector duration panels show the mean since the exporter started. The time since last successful
 collection has no line until the collector first succeeds after startup.
+The stream message panel shows a gauge reset to zero on each device update; it does not measure the time since the last message.
 
 Every catalog metric, log event, trace family, and configured Pyroscope profile
 type must appear in at least one panel. `just gen-check` enforces that

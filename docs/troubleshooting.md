@@ -25,6 +25,10 @@ A single line whose SIP address and label look like the phone model is the facto
 
 Use `{service_name="polylens2otel"} | event_name="polylens.cdr"`. CDR metadata is not a Loki stream label. Empty CDR windows are normal, and late records can take a few minutes to become queryable.
 
+## Lens pagination errors
+
+An error reporting a repeated `nextToken` or `endCursor` means Lens returned a continuation cursor already seen in that request. Check the Lens API response and contact Poly support if the response continues to repeat the cursor. Device inventory collection discards the incomplete result; if this happens during startup, the exporter exits. A CDR run leaves its saved watermark unchanged, so records emitted before the error can appear again on the next run.
+
 ## No WebSocket messages
 
 `deviceStream` is edge-triggered. It sends no snapshot and no keepalive data. A quiet stream is normal; polling remains the source of truth.
