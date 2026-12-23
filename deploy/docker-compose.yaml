@@ -12,7 +12,8 @@ services:
     security_opt:
       - no-new-privileges:true
     labels:
-      com.centurylinklabs.watchtower.scope: fastlane
+      com.centurylinklabs.watchtower.schedule: "0 */5 * * * *"
+      com.centurylinklabs.watchtower.cooldown-delay: "0"
     command: ["-config", "/etc/polylens2otel/config.yaml"]
     healthcheck:
       test: ["CMD", "/usr/local/bin/polylens2otel", "-config", "/etc/polylens2otel/config.yaml", "-healthcheck"]
