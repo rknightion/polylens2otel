@@ -75,8 +75,7 @@ func (c *Collector) Interval() time.Duration { return c.interval }
 // TenantID identifies the tenant that owns this collector's runs.
 func (c *Collector) TenantID() string { return c.tenantID }
 
-// Collect obtains every available page. The API supplies no totalCount, so
-// pagination stops only when hasNextPage is false.
+// Collect reads CDR pages and saves the watermark only after the last page.
 func (c *Collector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
 	if c.client == nil {
 		return errors.New("lens CDR client is required")
@@ -92,6 +91,7 @@ func (c *Collector) Collect(ctx context.Context, emitter telemetry.Emitter) erro
 	checkpoint := wm
 	tenantEmitter := emitter.WithTenant(c.tenantID)
 	var after *string
+	seenCursors := make(map[string]struct{})
 	for {
 		var response struct {
 			MeetingRecordLists struct {
@@ -144,6 +144,10 @@ func (c *Collector) Collect(ctx context.Context, emitter telemetry.Emitter) erro
 		if page.EndCursor == nil || *page.EndCursor == "" {
 			return errors.New("lens CDR pagination reported another page without endCursor")
 		}
+		if _, seen := seenCursors[*page.EndCursor]; seen {
+			return errors.New("lens CDR pagination reported a repeated endCursor")
+		}
+		seenCursors[*page.EndCursor] = struct{}{}
 		after = page.EndCursor
 	}
 	if err := c.saveWatermark(wm); err != nil {
