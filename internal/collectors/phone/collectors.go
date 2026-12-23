@@ -66,25 +66,36 @@ func targetEmitter(emitter telemetry.Emitter, target Target) telemetry.Emitter {
 	return emitter.WithDevice(target.Device)
 }
 
-type statusCollector struct{ targets []Target }
+type statusTarget struct {
+	Target
+	rxPackets, txPackets uint64
+}
+
+type statusCollector struct{ targets []statusTarget }
 
 func NewStatus(targets []Target) collector.Collector {
-	return statusCollector{targets: append([]Target(nil), targets...)}
+	c := &statusCollector{targets: make([]statusTarget, len(targets))}
+	for i, target := range targets {
+		c.targets[i].Target = target
+	}
+	return c
 }
-func (statusCollector) ID() string              { return StatusID }
-func (statusCollector) Interval() time.Duration { return time.Minute }
-func (c statusCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
-	for _, target := range c.targets {
+func (*statusCollector) ID() string              { return StatusID }
+func (*statusCollector) Interval() time.Duration { return time.Minute }
+func (c *statusCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
+	for i := range c.targets {
+		target := &c.targets[i]
 		state, err := target.API.Probe(ctx)
 		if err != nil || !validState(state) {
 			state = phoneclient.StateUnreachable
 		}
+		deviceEmitter := targetEmitter(emitter, target.Target)
 		for _, candidate := range apiStates {
 			value := 0.0
 			if candidate == state {
 				value = 1
 			}
-			if err := emitGauge(ctx, targetEmitter(emitter, target), semconv.PolyphoneAPIStateName, value, telemetry.Attr{Key: string(semconv.StateKey), Value: string(candidate)}); err != nil {
+			if err := emitGauge(ctx, deviceEmitter, semconv.PolyphoneAPIStateName, value, telemetry.Attr{Key: string(semconv.StateKey), Value: string(candidate)}); err != nil {
 				return err
 			}
 		}
@@ -107,16 +118,17 @@ func (c statusCollector) Collect(ctx context.Context, emitter telemetry.Emitter)
 		if err != nil {
 			return fmt.Errorf("phone %s transmitted packet count: %w", target.Device.ID, err)
 		}
-		deviceEmitter := targetEmitter(emitter, target)
 		if err := emitGauge(ctx, deviceEmitter, semconv.PolyphoneUptimeSecondsName, uptime); err != nil {
 			return err
 		}
-		if err := deviceEmitter.Counter(ctx, semconv.PolyphoneNetworkPacketsName, rx, telemetry.Attr{Key: string(semconv.DirectionKey), Value: "rx"}); err != nil {
+		if err := deviceEmitter.Counter(ctx, semconv.PolyphoneNetworkPacketsName, packetDelta(target.rxPackets, rx), telemetry.Attr{Key: string(semconv.DirectionKey), Value: "rx"}); err != nil {
 			return err
 		}
-		if err := deviceEmitter.Counter(ctx, semconv.PolyphoneNetworkPacketsName, tx, telemetry.Attr{Key: string(semconv.DirectionKey), Value: "tx"}); err != nil {
+		target.rxPackets = rx
+		if err := deviceEmitter.Counter(ctx, semconv.PolyphoneNetworkPacketsName, packetDelta(target.txPackets, tx), telemetry.Attr{Key: string(semconv.DirectionKey), Value: "tx"}); err != nil {
 			return err
 		}
+		target.txPackets = tx
 	}
 	return nil
 }
@@ -233,12 +245,20 @@ func emitGauge(ctx context.Context, emitter telemetry.Emitter, name string, valu
 	return emitter.Gauge(ctx, name, value, attrs...)
 }
 
-func parseCounter(raw string) (float64, error) {
+func parseCounter(raw string) (uint64, error) {
 	value, err := strconv.ParseUint(strings.TrimSpace(raw), 10, 64)
 	if err != nil {
 		return 0, fmt.Errorf("parse unsigned counter %q: %w", raw, err)
 	}
-	return float64(value), nil
+	return value, nil
+}
+
+func packetDelta(previous, current uint64) float64 {
+	if current < previous {
+		// The handset reset; count the packets observed since the reset.
+		return float64(current)
+	}
+	return float64(current - previous)
 }
 
 func parseUptime(raw string) (float64, error) {
