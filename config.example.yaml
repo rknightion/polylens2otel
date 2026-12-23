@@ -60,13 +60,13 @@ phone:
     # Optional CA certificate file for phone TLS verification. The certificate CN must match the Lens MAC before credentials are sent.
     ca_file: ""
 collectors:
-  # Polling interval for Lens device inventory.
+  # Polling interval for Lens device inventory. Must be positive when Lens collection is enabled.
   lens_devices: 1m0s
-  # Polling interval for Lens active calls.
+  # Polling interval for Lens active calls. Must be positive when Lens collection is enabled.
   lens_active_calls: 1m0s
-  # Polling interval for Lens firmware inventory.
+  # Polling interval for Lens firmware inventory. Must be positive when Lens collection is enabled.
   lens_firmware: 24h0m0s
-  # Polling interval for Lens CDR logs.
+  # Polling interval for Lens CDR logs. Must be positive when Lens collection is enabled.
   lens_cdr: 1h0m0s
   # Polling interval for phone status.
   phone_status: 1m0s

@@ -277,6 +277,9 @@ func (c Config) Validate() error {
 	if err := validatePhoneConfigParams(c.Phone.ConfigParams); err != nil {
 		return err
 	}
+	if lensClientIDSet {
+		return c.Collectors.validateLensIntervals()
+	}
 	return nil
 }
 
