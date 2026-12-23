@@ -84,17 +84,20 @@ type statusTarget struct {
 	rxPackets, txPackets uint64
 }
 
-type statusCollector struct{ targets []statusTarget }
+type statusCollector struct {
+	targets  []statusTarget
+	interval time.Duration
+}
 
-func NewStatus(targets []Target) collector.Collector {
-	c := &statusCollector{targets: make([]statusTarget, len(targets))}
+func NewStatus(targets []Target, interval time.Duration) collector.Collector {
+	c := &statusCollector{targets: make([]statusTarget, len(targets)), interval: interval}
 	for i, target := range targets {
 		c.targets[i].Target = target
 	}
 	return c
 }
-func (*statusCollector) ID() string              { return StatusID }
-func (*statusCollector) Interval() time.Duration { return time.Minute }
+func (*statusCollector) ID() string                { return StatusID }
+func (c *statusCollector) Interval() time.Duration { return c.interval }
 func (c *statusCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
 	for i := range c.targets {
 		target := &c.targets[i]
@@ -146,13 +149,16 @@ func (c *statusCollector) Collect(ctx context.Context, emitter telemetry.Emitter
 	return nil
 }
 
-type linesCollector struct{ targets []Target }
-
-func NewLines(targets []Target) collector.Collector {
-	return linesCollector{targets: append([]Target(nil), targets...)}
+type linesCollector struct {
+	targets  []Target
+	interval time.Duration
 }
-func (linesCollector) ID() string              { return LinesID }
-func (linesCollector) Interval() time.Duration { return time.Minute }
+
+func NewLines(targets []Target, interval time.Duration) collector.Collector {
+	return linesCollector{targets: append([]Target(nil), targets...), interval: interval}
+}
+func (linesCollector) ID() string                { return LinesID }
+func (c linesCollector) Interval() time.Duration { return c.interval }
 func (c linesCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
 	for _, target := range c.targets {
 		if probe(ctx, emitter, LinesID, target) != phoneclient.StateOK {
@@ -205,15 +211,16 @@ func uniqueLines(lines []phoneclient.Line) []phoneclient.Line {
 }
 
 type configCollector struct {
-	targets []Target
-	params  []string
+	targets  []Target
+	params   []string
+	interval time.Duration
 }
 
-func NewConfig(targets []Target, params []string) collector.Collector {
-	return configCollector{targets: append([]Target(nil), targets...), params: append([]string(nil), params...)}
+func NewConfig(targets []Target, params []string, interval time.Duration) collector.Collector {
+	return configCollector{targets: append([]Target(nil), targets...), params: append([]string(nil), params...), interval: interval}
 }
-func (configCollector) ID() string              { return ConfigID }
-func (configCollector) Interval() time.Duration { return 5 * time.Minute }
+func (configCollector) ID() string                { return ConfigID }
+func (c configCollector) Interval() time.Duration { return c.interval }
 func (c configCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
 	for _, target := range c.targets {
 		if probe(ctx, emitter, ConfigID, target) != phoneclient.StateOK {

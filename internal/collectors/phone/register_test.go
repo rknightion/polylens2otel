@@ -29,13 +29,13 @@ func TestCollectorsEmitDegradedAndAPIDisabledFixturesPerInstance(t *testing.T) {
 	recorder := telemetrytest.New()
 	emitter := recorder.Emitter()
 
-	if err := NewStatus(targets).Collect(context.Background(), emitter); err != nil {
+	if err := NewStatus(targets, time.Second).Collect(context.Background(), emitter); err != nil {
 		t.Fatalf("collect phone status: %v", err)
 	}
-	if err := NewLines(targets).Collect(context.Background(), emitter); err != nil {
+	if err := NewLines(targets, time.Second).Collect(context.Background(), emitter); err != nil {
 		t.Fatalf("collect phone lines: %v", err)
 	}
-	if err := NewConfig(targets, ConfigAllowlist).Collect(context.Background(), emitter); err != nil {
+	if err := NewConfig(targets, ConfigAllowlist, time.Second).Collect(context.Background(), emitter); err != nil {
 		t.Fatalf("collect phone config: %v", err)
 	}
 
@@ -87,13 +87,13 @@ func TestCollectorsEmitHealthyFixturesPerInstance(t *testing.T) {
 		})
 	}
 	recorder := telemetrytest.New()
-	if err := NewStatus(targets).Collect(context.Background(), recorder.Emitter()); err != nil {
+	if err := NewStatus(targets, time.Second).Collect(context.Background(), recorder.Emitter()); err != nil {
 		t.Fatalf("collect phone status: %v", err)
 	}
-	if err := NewLines(targets).Collect(context.Background(), recorder.Emitter()); err != nil {
+	if err := NewLines(targets, time.Second).Collect(context.Background(), recorder.Emitter()); err != nil {
 		t.Fatalf("collect phone lines: %v", err)
 	}
-	if err := NewConfig(targets, ConfigAllowlist).Collect(context.Background(), recorder.Emitter()); err != nil {
+	if err := NewConfig(targets, ConfigAllowlist, time.Second).Collect(context.Background(), recorder.Emitter()); err != nil {
 		t.Fatalf("collect phone config: %v", err)
 	}
 
@@ -148,7 +148,7 @@ func TestStatusEmitsAllFourAPIStatesPerInstance(t *testing.T) {
 		})
 	}
 	recorder := telemetrytest.New()
-	if err := NewStatus(targets).Collect(context.Background(), recorder.Emitter()); err != nil {
+	if err := NewStatus(targets, time.Second).Collect(context.Background(), recorder.Emitter()); err != nil {
 		t.Fatalf("collect phone status: %v", err)
 	}
 	for _, state := range apiStates {
@@ -166,7 +166,7 @@ func TestLinesCountsOneLogicalRegistrationFromDuplicateAPIRecords(t *testing.T) 
 		},
 	}
 	recorder := telemetrytest.New()
-	if err := NewLines([]Target{{Device: telemetry.Device{ID: "deskie", Name: "deskie"}, API: api}}).Collect(context.Background(), recorder.Emitter()); err != nil {
+	if err := NewLines([]Target{{Device: telemetry.Device{ID: "deskie", Name: "deskie"}, API: api}}, time.Second).Collect(context.Background(), recorder.Emitter()); err != nil {
 		t.Fatalf("collect phone lines: %v", err)
 	}
 
@@ -181,7 +181,7 @@ func TestStatusEmitsFullAPIStateEnum(t *testing.T) {
 	t.Parallel()
 	recorder := telemetrytest.New()
 	state := phoneclient.StateAuthFailed
-	if err := NewStatus([]Target{{Device: telemetry.Device{ID: "deskie", Name: "deskie"}, API: &fakeAPI{state: state}}}).Collect(context.Background(), recorder.Emitter()); err != nil {
+	if err := NewStatus([]Target{{Device: telemetry.Device{ID: "deskie", Name: "deskie"}, API: &fakeAPI{state: state}}}, time.Second).Collect(context.Background(), recorder.Emitter()); err != nil {
 		t.Fatalf("collect phone status: %v", err)
 	}
 
