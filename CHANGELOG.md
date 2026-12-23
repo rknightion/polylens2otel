@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.6.0](https://github.com/rknightion/polylens2otel/compare/v0.5.0...v0.6.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* use the shared exporter names from the Weaver registry ([#436](https://github.com/rknightion/polylens2otel/issues/436))
+
+### Features
+
+* use the shared exporter names from the Weaver registry ([#436](https://github.com/rknightion/polylens2otel/issues/436)) ([f848616](https://github.com/rknightion/polylens2otel/commit/f8486169916e23e5f2c848fa728151983a8c8c9f))
+
 ## [0.5.0](https://github.com/rknightion/polylens2otel/compare/v0.4.0...v0.5.0) (2026-12-21)
 
 
