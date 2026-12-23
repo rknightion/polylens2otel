@@ -2530,7 +2530,7 @@
                         "expr": "max without (service_version) (polylens2otel_api_unexpected{tenant_id=~\"$tenant\"})",
                         "format": "time_series",
                         "instant": false,
-                        "legendFormat": "{{source}} {{device_name}}",
+                        "legendFormat": "{{source}} {{device_id}}",
                         "range": true
                       },
                       "version": "v0"
