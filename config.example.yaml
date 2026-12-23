@@ -68,11 +68,11 @@ collectors:
   lens_firmware: 24h0m0s
   # Polling interval for Lens CDR logs. Must be positive when Lens collection is enabled.
   lens_cdr: 1h0m0s
-  # Polling interval for phone status.
+  # Polling interval for phone status. Must be positive when phone collection is enabled.
   phone_status: 1m0s
-  # Polling interval for phone lines.
+  # Polling interval for phone lines. Must be positive when phone collection is enabled.
   phone_lines: 1m0s
-  # Polling interval for phone configuration.
+  # Polling interval for phone configuration. Must be positive when phone collection is enabled.
   phone_config: 5m0s
   # Polling interval for phone call logs.
   phone_call_logs: 5m0s

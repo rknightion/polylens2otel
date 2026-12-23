@@ -278,7 +278,12 @@ func (c Config) Validate() error {
 		return err
 	}
 	if lensClientIDSet {
-		return c.Collectors.validateLensIntervals()
+		if err := c.Collectors.validateLensIntervals(); err != nil {
+			return err
+		}
+	}
+	if c.Phone.Enabled {
+		return c.Collectors.validatePhoneIntervals()
 	}
 	return nil
 }
