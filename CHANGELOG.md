@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/rknightion/polylens2otel/compare/v0.6.0...v0.6.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **dashboards:** use a label the metric has in the legend ([#446](https://github.com/rknightion/polylens2otel/issues/446)) ([1ba6eda](https://github.com/rknightion/polylens2otel/commit/1ba6eda80690656d9960c55abf4ba38386de4eb4))
+
 ## [0.6.0](https://github.com/rknightion/polylens2otel/compare/v0.5.0...v0.6.0) (2026-12-23)
 
 
