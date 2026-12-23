@@ -54,11 +54,16 @@ func (*callLogsCollector) ID() string                { return callLogsID }
 func (c *callLogsCollector) Interval() time.Duration { return c.interval }
 
 func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
-	for _, target := range c.targets {
+	return collectTargets(ctx, len(c.targets), func(i int) error {
+		target := c.targets[i]
 		if probe(ctx, emitter, callLogsID, target) != phoneclient.StateOK {
-			continue
+			return nil
 		}
-		location, err := phoneLocation(ctx, target.API)
+		params, invalid, err := target.API.ConfigGet(ctx, []string{phoneTimezoneParam})
+		if err != nil {
+			return readFailure{"call-log timezone", err}
+		}
+		location, err := phoneLocation(params, invalid)
 		if err != nil {
 			return fmt.Errorf("phone %s call-log timezone: %w", target.Device.ID, err)
 		}
@@ -71,9 +76,12 @@ func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitt
 		for _, key := range checkpoint.Keys {
 			seen[key] = struct{}{}
 		}
+		if ctx.Err() != nil {
+			return nil
+		}
 		logs, err := target.API.CallLogs(ctx)
 		if err != nil {
-			return fmt.Errorf("phone %s call logs: %w", target.Device.ID, err)
+			return readFailure{"call logs", err}
 		}
 		deviceEmitter := targetEmitter(emitter, target)
 		callsByDirection := make(map[string]float64, 3)
@@ -112,8 +120,8 @@ func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitt
 		if err := c.saveWatermark(target, checkpoint); err != nil {
 			return fmt.Errorf("persist phone %s call-log watermark: %w", target.Device.ID, err)
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 type callLogEntry struct {
@@ -142,11 +150,7 @@ type callLogRow struct {
 	Duration          string `json:"Duration"`
 }
 
-func phoneLocation(ctx context.Context, api API) (*time.Location, error) {
-	params, invalid, err := api.ConfigGet(ctx, []string{phoneTimezoneParam})
-	if err != nil {
-		return nil, err
-	}
+func phoneLocation(params map[string]phoneclient.ConfigParam, invalid []string) (*time.Location, error) {
 	for _, name := range invalid {
 		if name == phoneTimezoneParam {
 			return nil, fmt.Errorf("unsupported parameter %q", phoneTimezoneParam)
