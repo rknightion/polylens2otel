@@ -3,6 +3,7 @@ package phone
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -96,6 +97,78 @@ func TestCallLogsCheckpointPreventsRestartReplay(t *testing.T) {
 	}
 	if got := len(recorder.Metrics()); got != 1 {
 		t.Fatalf("metrics after restart = %#v, want first-pass metric only", got)
+	}
+}
+
+func TestCallLogsMixedSnapshotUsesSavedWatermark(t *testing.T) {
+	t.Parallel()
+	const (
+		placedStart   = "2026-01-15T12:00:00"
+		receivedStart = "2026-01-15T11:00:00"
+	)
+	row := func(start string) json.RawMessage {
+		return json.RawMessage(`{"StartTime":"` + start + `"}`)
+	}
+	previous := row("2026-01-15T10:00:00")
+	api := callLogAPI(phoneclient.CallLogs{Placed: []json.RawMessage{previous}})
+	target := Target{Device: telemetry.Device{ID: "test-phone"}, API: api, StateDir: t.TempDir()}
+	targets := []Target{target}
+	collector := NewCallLogs(targets)
+	if err := collector.Collect(t.Context(), telemetrytest.New().Emitter()); err != nil {
+		t.Fatalf("seed call-log watermark: %v", err)
+	}
+
+	placed := row(placedStart)
+	api.callLogs = phoneclient.CallLogs{
+		Placed:   []json.RawMessage{placed, placed},
+		Received: []json.RawMessage{row(receivedStart), previous, row("2026-01-15T09:00:00")},
+	}
+	recorder := telemetrytest.New()
+	if err := collector.Collect(t.Context(), recorder.Emitter()); err != nil {
+		t.Fatalf("collect mixed snapshot: %v", err)
+	}
+	logs := recorder.Logs()
+	if len(logs) != 2 {
+		t.Fatalf("snapshot emitted %d call records, want 2", len(logs))
+	}
+	gotRows := make(map[string]string, len(logs))
+	for _, log := range logs {
+		gotRows[log.Attrs[string(semconv.StartedAtKey)]] = log.Attrs[string(semconv.DirectionKey)]
+	}
+	wantRows := map[string]string{placedStart: "placed", receivedStart: "received"}
+	if !maps.Equal(gotRows, wantRows) {
+		t.Fatalf("snapshot rows = %v, want %v", gotRows, wantRows)
+	}
+	for _, direction := range []string{"placed", "received"} {
+		assertMetric(t, recorder, semconv.PolyphoneCallsName, 1, map[string]string{string(semconv.DirectionKey): direction})
+	}
+
+	paths, err := filepath.Glob(filepath.Join(target.StateDir, "phone.call_logs", "*.json"))
+	if err != nil || len(paths) != 1 {
+		t.Fatalf("watermark files = %v, error = %v; want one JSON file", paths, err)
+	}
+	body, err := os.ReadFile(paths[0])
+	if err != nil {
+		t.Fatalf("read watermark: %v", err)
+	}
+	var saved struct {
+		Version   int      `json:"version"`
+		StartTime string   `json:"start_time"`
+		Keys      []string `json:"keys"`
+	}
+	if err := json.Unmarshal(body, &saved); err != nil {
+		t.Fatalf("decode watermark: %v", err)
+	}
+	if saved.Version != 1 || saved.StartTime != placedStart+"Z" || len(saved.Keys) != 1 || saved.Keys[0] != "test-phone\x00"+placedStart {
+		t.Fatalf("saved watermark = %s, want version 1 and only the latest placed call", body)
+	}
+
+	restart := telemetrytest.New()
+	if err := NewCallLogs(targets).Collect(t.Context(), restart.Emitter()); err != nil {
+		t.Fatalf("collect after restart: %v", err)
+	}
+	if len(restart.Logs()) != 0 || len(restart.Metrics()) != 0 {
+		t.Fatalf("snapshot replayed after restart: logs %v, metrics %v", restart.Logs(), restart.Metrics())
 	}
 }
 
