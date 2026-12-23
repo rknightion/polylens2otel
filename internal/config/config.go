@@ -204,7 +204,33 @@ func Load(path string) (*Config, error) {
 	}}); err != nil {
 		return nil, fmt.Errorf("decode config: %w", err)
 	}
+	tenants := NormalizeTenantIDs(cfg.Lens.Tenants)
+	if len(cfg.Lens.Tenants) != 0 && len(tenants) == 0 {
+		return nil, errors.New("lens.tenants must contain at least one non-blank ID")
+	}
+	cfg.Lens.Tenants = tenants
 	return &cfg, nil
+}
+
+// NormalizeTenantIDs returns distinct, trimmed, non-blank IDs in first-seen order.
+func NormalizeTenantIDs(ids []string) []string {
+	if len(ids) == 0 {
+		return ids
+	}
+	seen := make(map[string]struct{}, len(ids))
+	clean := make([]string, 0, len(ids))
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		clean = append(clean, id)
+	}
+	return clean
 }
 
 func envTransform(key, value string) (string, any) {
