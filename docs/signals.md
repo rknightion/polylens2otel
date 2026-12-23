@@ -1,3 +1,8 @@
+---
+kind: reference
+reader: user
+---
+
 # Signals
 
 See the generated [telemetry reference](telemetry.md) for the complete OTLP metric, span, log-event and attribute contract generated from `telemetry/registry`.
@@ -52,11 +57,15 @@ come from the [shared registry](https://github.com/rknightion/.github/tree/main/
 All three, the other scheduler and ingest metrics and the collector spans name the collector with
 `io.m7kni.exporter.collector.name`. `error.type` is one of `timeout`, `canceled`, `panic` or `_OTHER`.
 A phone that cannot be reached is reported by `polyphone.api_state` and is not counted as an error.
-With several tenants, each collector run is recorded once for each tenant.
+With several tenants, each collector run is recorded once for each tenant. These scheduler metrics
+describe the run rather than an individual tenant, so summing them across tenants counts the same
+run more than once.
 
 ## Upgrading from the old collector names
 
 The old names are gone, with no period with both. Update your own dashboards, alerts and recording rules.
+Otherwise, queries using the old names stop receiving data and alerts may stop firing. The duration
+histogram records every run; use its sum and count to calculate a mean instead of reading the last-run gauge.
 
 | Old OTLP name | New OTLP name | Old Prometheus name | New Prometheus name |
 | --- | --- | --- | --- |
@@ -73,6 +82,9 @@ The persisted call-record watermarks are unchanged, so an upgrade does not repla
 Lens fleet, Phone REST, Calls and logs, Self-o11y, Traces, and Profiles. Tenant,
 site, device, and collector variables scope the fleet; the Overview also repeats
 a compact health row for each selected device.
+
+Collector duration panels show the mean since the exporter started. The time since last successful
+collection has no line until the collector first succeeds after startup.
 
 Every catalog metric, log event, trace family, and configured Pyroscope profile
 type must appear in at least one panel. `just gen-check` enforces that
