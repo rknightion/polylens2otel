@@ -54,8 +54,7 @@ func (c *callLogsCollector) Interval() time.Duration { return c.interval }
 
 func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
 	for _, target := range c.targets {
-		state, err := target.API.Probe(ctx)
-		if err != nil || state != phoneclient.StateOK {
+		if probe(ctx, emitter, callLogsID, target) != phoneclient.StateOK {
 			continue
 		}
 		location, err := phoneLocation(ctx, target.API)

@@ -67,8 +67,7 @@ func (s *Scheduler) RunOnce(ctx context.Context, c Collector) (err error) {
 		}
 		outcome := attrs
 		if err != nil {
-			outcome = append(outcome[:len(outcome):len(outcome)], telemetry.Attr{Key: string(otelsemconv.ErrorTypeKey), Value: errorType(err, panicked)})
-			_ = runEmitter.Counter(ctx, semconv.IoM7kniExporterCollectorErrorsName, 1, outcome...)
+			outcome = recordError(ctx, runEmitter, attrs, errorType(err, panicked))
 		}
 		_ = runEmitter.Histogram(ctx, semconv.IoM7kniExporterCollectorDurationName, time.Since(started).Seconds(), outcome...)
 		_ = runEmitter.Gauge(ctx, semconv.CollectorAvailabilityName, success, attrs...)
@@ -81,7 +80,20 @@ func (s *Scheduler) RunOnce(ctx context.Context, c Collector) (err error) {
 	return c.Collect(spanCtx, s.emitter)
 }
 
-// errorType names a failed run's error.type from a fixed set, so that it is safe as a label.
+// RecordError counts a non-fatal collector error without changing run health.
+// The emitter should be scoped to the tenant that encountered the error.
+func RecordError(ctx context.Context, emitter telemetry.Emitter, id string, err error) {
+	attrs := []telemetry.Attr{{Key: string(semconv.IoM7kniExporterCollectorNameKey), Value: id}}
+	recordError(ctx, emitter, attrs, errorType(err, false))
+}
+
+func recordError(ctx context.Context, emitter telemetry.Emitter, attrs []telemetry.Attr, kind string) []telemetry.Attr {
+	outcome := append(attrs[:len(attrs):len(attrs)], telemetry.Attr{Key: string(otelsemconv.ErrorTypeKey), Value: kind})
+	_ = emitter.Counter(ctx, semconv.IoM7kniExporterCollectorErrorsName, 1, outcome...)
+	return outcome
+}
+
+// errorType names an error from a fixed set, so that it is safe as a label.
 func errorType(err error, panicked bool) string {
 	var netErr net.Error
 	switch {
