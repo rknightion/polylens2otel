@@ -60,10 +60,23 @@ type Target struct {
 }
 
 func targetEmitter(emitter telemetry.Emitter, target Target) telemetry.Emitter {
+	return target.tenantEmitter(emitter).WithDevice(target.Device)
+}
+
+func (target Target) tenantEmitter(emitter telemetry.Emitter) telemetry.Emitter {
 	if target.TenantID != "" {
-		emitter = emitter.WithTenant(target.TenantID)
+		return emitter.WithTenant(target.TenantID)
 	}
-	return emitter.WithDevice(target.Device)
+	return emitter
+}
+
+func probe(ctx context.Context, emitter telemetry.Emitter, id string, target Target) phoneclient.State {
+	state, err := target.API.Probe(ctx)
+	if err != nil {
+		collector.RecordError(ctx, target.tenantEmitter(emitter), id, err)
+		return phoneclient.StateUnreachable
+	}
+	return state
 }
 
 type statusTarget struct {
@@ -85,8 +98,8 @@ func (*statusCollector) Interval() time.Duration { return time.Minute }
 func (c *statusCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
 	for i := range c.targets {
 		target := &c.targets[i]
-		state, err := target.API.Probe(ctx)
-		if err != nil || !validState(state) {
+		state := probe(ctx, emitter, StatusID, target.Target)
+		if !validState(state) {
 			state = phoneclient.StateUnreachable
 		}
 		deviceEmitter := targetEmitter(emitter, target.Target)
@@ -142,8 +155,7 @@ func (linesCollector) ID() string              { return LinesID }
 func (linesCollector) Interval() time.Duration { return time.Minute }
 func (c linesCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
 	for _, target := range c.targets {
-		state, err := target.API.Probe(ctx)
-		if err != nil || state != phoneclient.StateOK {
+		if probe(ctx, emitter, LinesID, target) != phoneclient.StateOK {
 			continue
 		}
 		lines, err := target.API.LineInfo(ctx)
@@ -204,8 +216,7 @@ func (configCollector) ID() string              { return ConfigID }
 func (configCollector) Interval() time.Duration { return 5 * time.Minute }
 func (c configCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
 	for _, target := range c.targets {
-		state, err := target.API.Probe(ctx)
-		if err != nil || state != phoneclient.StateOK {
+		if probe(ctx, emitter, ConfigID, target) != phoneclient.StateOK {
 			continue
 		}
 		params, invalid, err := target.API.ConfigGet(ctx, c.params)

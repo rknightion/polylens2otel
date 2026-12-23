@@ -31,8 +31,7 @@ func (c networkInfoCollector) Interval() time.Duration { return c.interval }
 
 func (c networkInfoCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
 	for _, target := range c.targets {
-		state, err := target.API.Probe(ctx)
-		if err != nil || state != phoneclient.StateOK {
+		if probe(ctx, emitter, NetworkInfoID, target) != phoneclient.StateOK {
 			continue
 		}
 		info, err := target.API.NetworkInfo(ctx)
