@@ -13,9 +13,10 @@ func Register(d collector.Deps) {
 	if !ok || len(targets) == 0 {
 		return
 	}
-	d.Registry.Register(NewStatus(targets))
-	d.Registry.Register(NewLines(targets))
-	d.Registry.Register(NewConfig(targets, d.Config.Phone.ConfigParams))
+	intervals := d.Config.Collectors
+	d.Registry.Register(NewStatus(targets, intervals.PhoneStatus))
+	d.Registry.Register(NewLines(targets, intervals.PhoneLines))
+	d.Registry.Register(NewConfig(targets, d.Config.Phone.ConfigParams, intervals.PhoneConfig))
 	d.Registry.Register(NewCallLogs(targets))
 	d.Registry.Register(NewNetworkInfo(targets))
 }

@@ -38,6 +38,8 @@ The exporter does not scan. It contacts only the Lens-provided address or the op
 
 For phone-only operation without Lens credentials, each target key must instead be the certificate's 12-hex-digit MAC. Only static targets are contacted, `phone.auth.password` supplies the fallback credential, and the default policy lookup records `polylens2otel.api.unexpected` before using that fallback. Configure zero or one `lens.tenants` entry; an empty list stamps the reserved `_discovery` tenant.
 
+If you enable phone collection, replace any zero or negative status, lines or configuration polling interval before upgrading. Omit the setting to keep its default, or set a positive duration as listed in the [environment reference](env-vars.md). Otherwise, the exporter refuses to start.
+
 ## Phone configuration parameters
 
 `phone.config_params` is the read-only allowlist requested by the phone configuration collector. It accepts at most 50 parameters, which bounds both the phone configuration response and the resulting metric-series count. Keep the list focused on values that are useful to observe.

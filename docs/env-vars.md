@@ -17,10 +17,10 @@ Configuration precedence is defaults, YAML, then `PL2O_` environment variables. 
 | `collectors.lens_devices` | `duration` | `1m0s` | `PL2O_COLLECTORS__LENS_DEVICES` | No | Optional | Polling interval for Lens device inventory. Must be positive when Lens collection is enabled. |
 | `collectors.lens_firmware` | `duration` | `24h0m0s` | `PL2O_COLLECTORS__LENS_FIRMWARE` | No | Optional | Polling interval for Lens firmware inventory. Must be positive when Lens collection is enabled. |
 | `collectors.phone_call_logs` | `duration` | `5m0s` | `PL2O_COLLECTORS__PHONE_CALL_LOGS` | No | Optional | Polling interval for phone call logs. |
-| `collectors.phone_config` | `duration` | `5m0s` | `PL2O_COLLECTORS__PHONE_CONFIG` | No | Optional | Polling interval for phone configuration. |
-| `collectors.phone_lines` | `duration` | `1m0s` | `PL2O_COLLECTORS__PHONE_LINES` | No | Optional | Polling interval for phone lines. |
+| `collectors.phone_config` | `duration` | `5m0s` | `PL2O_COLLECTORS__PHONE_CONFIG` | No | Optional | Polling interval for phone configuration. Must be positive when phone collection is enabled. |
+| `collectors.phone_lines` | `duration` | `1m0s` | `PL2O_COLLECTORS__PHONE_LINES` | No | Optional | Polling interval for phone lines. Must be positive when phone collection is enabled. |
 | `collectors.phone_network_info` | `duration` | `5m0s` | `PL2O_COLLECTORS__PHONE_NETWORK_INFO` | No | Optional | Polling interval for phone network information. |
-| `collectors.phone_status` | `duration` | `1m0s` | `PL2O_COLLECTORS__PHONE_STATUS` | No | Optional | Polling interval for phone status. |
+| `collectors.phone_status` | `duration` | `1m0s` | `PL2O_COLLECTORS__PHONE_STATUS` | No | Optional | Polling interval for phone status. Must be positive when phone collection is enabled. |
 | `collectors.selfobs_internal` | `duration` | `1m0s` | `PL2O_COLLECTORS__SELFOBS_INTERNAL` | No | Optional | Emission interval for exporter self-observability. |
 | `health.listen` | `string` | `127.0.0.1:9464` | `PL2O_HEALTH__LISTEN` | No | Optional | Loopback host:port for the HTTP /healthz endpoint. |
 | `lens.client_id` | `string` | `` | `PL2O_LENS__CLIENT_ID` | No | Required together for Lens collection | OAuth client identifier; omit with lens.client_secret for static phone-only collection. |

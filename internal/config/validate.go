@@ -14,16 +14,30 @@ func validatePhoneConfigParams(params []string) error {
 	return nil
 }
 
+type collectorInterval struct {
+	key    string
+	period time.Duration
+}
+
 func (c CollectorConfig) validateLensIntervals() error {
-	for _, interval := range []struct {
-		key    string
-		period time.Duration
-	}{
+	return validateCollectorIntervals([]collectorInterval{
 		{"collectors.lens_devices", c.LensDevices},
 		{"collectors.lens_active_calls", c.LensActiveCalls},
 		{"collectors.lens_firmware", c.LensFirmware},
 		{"collectors.lens_cdr", c.LensCDR},
-	} {
+	})
+}
+
+func (c CollectorConfig) validatePhoneIntervals() error {
+	return validateCollectorIntervals([]collectorInterval{
+		{"collectors.phone_status", c.PhoneStatus},
+		{"collectors.phone_lines", c.PhoneLines},
+		{"collectors.phone_config", c.PhoneConfig},
+	})
+}
+
+func validateCollectorIntervals(intervals []collectorInterval) error {
+	for _, interval := range intervals {
 		if interval.period <= 0 {
 			return fmt.Errorf("%s must be positive", interval.key)
 		}

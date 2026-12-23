@@ -25,7 +25,7 @@ func TestStatusExportsCumulativePacketCounts(t *testing.T) {
 	status := NewStatus([]Target{
 		{Device: telemetry.Device{ID: "device-a"}, API: apiA},
 		{Device: telemetry.Device{ID: "device-b"}, API: apiB},
-	})
+	}, time.Second)
 	exports := make(packetExports, 1)
 	reader := sdkmetric.NewPeriodicReader(exports, sdkmetric.WithInterval(time.Hour))
 	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
