@@ -19,6 +19,8 @@ See the generated [telemetry reference](telemetry.md) for the complete OTLP metr
 | `polylens.device.active_calls` | `polylens_device_active_calls` | Active calls grouped by state |
 | `polylens.stream.connected` | `polylens_stream_connected` | WebSocket connection state |
 
+Each firmware poll makes one latest-version lookup per product ID and reuses the result for devices with that product ID. A lookup can retry. If it fails, the poll stops, so later devices do not receive an updated `polylens.device.firmware_current` value in that run.
+
 ## Phone metrics
 
 | OTLP name | Prometheus name | Meaning |
@@ -54,14 +56,19 @@ come from the [shared registry](https://github.com/rknightion/.github/tree/main/
 | --- | --- | --- |
 | `io.m7kni.exporter.collector.last_success.timestamp` | `io_m7kni_exporter_collector_last_success_timestamp_seconds` | Unix time of the last successful run; absent until the first success |
 | `io.m7kni.exporter.collector.duration` | `io_m7kni_exporter_collector_duration_seconds` (histogram) | Time each run took, with `error.type` when it failed |
-| `io.m7kni.exporter.collector.errors` | `io_m7kni_exporter_collector_errors_total` | Failed runs, with `error.type` |
+| `io.m7kni.exporter.collector.errors` | `io_m7kni_exporter_collector_errors_total` | Failed runs and non-fatal phone probe errors, with `error.type` |
 
 All three, the other scheduler and ingest metrics and the collector spans name the collector with
 `io.m7kni.exporter.collector.name`. `error.type` is one of `timeout`, `canceled`, `panic` or `_OTHER`.
-A phone that cannot be reached is reported by `polyphone.api_state` and is not counted as an error.
-With several tenants, each collector run is recorded once for each tenant. These scheduler metrics
-describe the run rather than an individual tenant, so summing them across tenants counts the same
-run more than once.
+Each phone collector counts a probe error for the affected tenant and skips that phone. The status
+collector reports it as `unreachable` in `polyphone.api_state`. A probe error alone does not fail
+the run or change its availability. The `api_disabled` and `auth_failed` states are not probe
+errors. Probe errors have no device attribute; use `polyphone.api_state` to identify the phone.
+
+Each `lens.cdr` run and its scheduler metrics and span belong to the tenant being collected. Other
+collector runs are shared, and their scheduler metrics and spans are recorded once per tenant.
+Summing those other runs across tenants counts the same run more than once. Phone probe error counts
+are attributed only to the affected tenant, even though the phone collector run covers all tenants.
 
 ## Upgrading from the old collector names
 
