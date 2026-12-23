@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/rknightion/polylens2otel/internal/collectors/watermarkfile"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
 	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
@@ -229,27 +230,9 @@ func (c *Collector) loadWatermark() (watermark, error) {
 }
 
 func (c *Collector) saveWatermark(wm watermark) error {
-	if err := os.MkdirAll(filepath.Dir(c.watermarkPath()), 0o750); err != nil {
-		return err
-	}
 	b, err := json.Marshal(wm)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(c.watermarkPath()), ".watermark-*")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if _, err := tmp.Write(b); err != nil {
-		return errors.Join(err, tmp.Close())
-	}
-	if err := tmp.Chmod(0o600); err != nil {
-		return errors.Join(err, tmp.Close())
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpName, c.watermarkPath())
+	return watermarkfile.Replace(c.watermarkPath(), b)
 }

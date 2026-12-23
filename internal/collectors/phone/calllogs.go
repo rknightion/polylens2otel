@@ -15,6 +15,7 @@ import (
 	_ "time/tzdata"
 
 	"github.com/rknightion/polylens2otel/internal/collector"
+	"github.com/rknightion/polylens2otel/internal/collectors/watermarkfile"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
 	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
@@ -271,28 +272,9 @@ func (c *callLogsCollector) saveWatermark(target Target, watermark callLogWaterm
 		return nil
 	}
 	watermark.Version = callLogWatermarkVersion
-	dir := filepath.Dir(c.watermarkPath(target))
-	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return err
-	}
 	body, err := json.Marshal(watermark)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, ".watermark-*")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if _, err := tmp.Write(body); err != nil {
-		return errors.Join(err, tmp.Close())
-	}
-	if err := tmp.Chmod(0o600); err != nil {
-		return errors.Join(err, tmp.Close())
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpName, c.watermarkPath(target))
+	return watermarkfile.Replace(c.watermarkPath(target), body)
 }
