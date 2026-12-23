@@ -3,6 +3,7 @@ package phone
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -76,7 +77,38 @@ func probe(ctx context.Context, emitter telemetry.Emitter, id string, target Tar
 		collector.RecordError(ctx, target.tenantEmitter(emitter), id, err)
 		return phoneclient.StateUnreachable
 	}
+	if ctx.Err() != nil {
+		return phoneclient.StateUnreachable
+	}
 	return state
+}
+
+// The scheduler logs returned errors. Keep request details out of the message
+// while retaining each cause for error classification.
+type readFailure struct {
+	operation string
+	cause     error
+}
+
+func (e readFailure) Error() string { return "phone " + e.operation + " read failed" }
+func (e readFailure) Unwrap() error { return e.cause }
+
+// Only handset reads are independent. Validation, emission and checkpoint
+// failures still stop the run, without discarding earlier read errors.
+func collectTargets(ctx context.Context, count int, collect func(int) error) error {
+	var failures []error
+	for i := 0; i < count && ctx.Err() == nil; i++ {
+		if err := collect(i); err != nil {
+			failures = append(failures, err)
+			if !errors.As(err, &readFailure{}) {
+				break
+			}
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		failures = append(failures, err)
+	}
+	return errors.Join(failures...)
 }
 
 type statusTarget struct {
@@ -99,9 +131,12 @@ func NewStatus(targets []Target, interval time.Duration) collector.Collector {
 func (*statusCollector) ID() string                { return StatusID }
 func (c *statusCollector) Interval() time.Duration { return c.interval }
 func (c *statusCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
-	for i := range c.targets {
+	return collectTargets(ctx, len(c.targets), func(i int) error {
 		target := &c.targets[i]
 		state := probe(ctx, emitter, StatusID, target.Target)
+		if ctx.Err() != nil {
+			return nil
+		}
 		if !validState(state) {
 			state = phoneclient.StateUnreachable
 		}
@@ -115,12 +150,12 @@ func (c *statusCollector) Collect(ctx context.Context, emitter telemetry.Emitter
 				return err
 			}
 		}
-		if state != phoneclient.StateOK {
-			continue
+		if state != phoneclient.StateOK || ctx.Err() != nil {
+			return nil
 		}
 		stats, err := target.API.NetworkStats(ctx)
 		if err != nil {
-			return fmt.Errorf("phone %s network stats: %w", target.Device.ID, err)
+			return readFailure{"network stats", err}
 		}
 		uptime, err := parseUptime(stats.UpTime)
 		if err != nil {
@@ -145,8 +180,8 @@ func (c *statusCollector) Collect(ctx context.Context, emitter telemetry.Emitter
 			return err
 		}
 		target.txPackets = tx
-	}
-	return nil
+		return nil
+	})
 }
 
 type linesCollector struct {
@@ -160,13 +195,14 @@ func NewLines(targets []Target, interval time.Duration) collector.Collector {
 func (linesCollector) ID() string                { return LinesID }
 func (c linesCollector) Interval() time.Duration { return c.interval }
 func (c linesCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
-	for _, target := range c.targets {
+	return collectTargets(ctx, len(c.targets), func(i int) error {
+		target := c.targets[i]
 		if probe(ctx, emitter, LinesID, target) != phoneclient.StateOK {
-			continue
+			return nil
 		}
 		lines, err := target.API.LineInfo(ctx)
 		if err != nil {
-			return fmt.Errorf("phone %s line info: %w", target.Device.ID, err)
+			return readFailure{"line info", err}
 		}
 		lines = uniqueLines(lines)
 		deviceEmitter := targetEmitter(emitter, target)
@@ -186,8 +222,8 @@ func (c linesCollector) Collect(ctx context.Context, emitter telemetry.Emitter) 
 				return err
 			}
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // uniqueLines collapses the API's duplicate records for a single registration.
@@ -222,13 +258,14 @@ func NewConfig(targets []Target, params []string, interval time.Duration) collec
 func (configCollector) ID() string                { return ConfigID }
 func (c configCollector) Interval() time.Duration { return c.interval }
 func (c configCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
-	for _, target := range c.targets {
+	return collectTargets(ctx, len(c.targets), func(i int) error {
+		target := c.targets[i]
 		if probe(ctx, emitter, ConfigID, target) != phoneclient.StateOK {
-			continue
+			return nil
 		}
 		params, invalid, err := target.API.ConfigGet(ctx, c.params)
 		if err != nil {
-			return fmt.Errorf("phone %s config get: %w", target.Device.ID, err)
+			return readFailure{"config get", err}
 		}
 		if len(invalid) != 0 {
 			return fmt.Errorf("phone %s config get invalid parameters: %s", target.Device.ID, strings.Join(invalid, ", "))
@@ -246,8 +283,8 @@ func (c configCollector) Collect(ctx context.Context, emitter telemetry.Emitter)
 				return err
 			}
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 func validState(state phoneclient.State) bool {

@@ -2,7 +2,6 @@ package phone
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/rknightion/polylens2otel/internal/collector"
@@ -30,27 +29,25 @@ func (networkInfoCollector) ID() string                { return NetworkInfoID }
 func (c networkInfoCollector) Interval() time.Duration { return c.interval }
 
 func (c networkInfoCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
-	for _, target := range c.targets {
+	return collectTargets(ctx, len(c.targets), func(i int) error {
+		target := c.targets[i]
 		if probe(ctx, emitter, NetworkInfoID, target) != phoneclient.StateOK {
-			continue
+			return nil
 		}
 		info, err := target.API.NetworkInfo(ctx)
 		if err != nil {
-			return fmt.Errorf("phone %s network info: %w", target.Device.ID, err)
+			return readFailure{"network info", err}
 		}
 
 		// Network-info payloads include the phone's address. It is deliberately
 		// omitted from metric labels to avoid exposing a host identifier.
 		target.Device.IP = ""
-		if err := emitGauge(ctx, targetEmitter(emitter, target), semconv.PolyphoneNetworkInfoName, 1,
+		return emitGauge(ctx, targetEmitter(emitter, target), semconv.PolyphoneNetworkInfoName, 1,
 			telemetry.Attr{Key: string(semconv.DHCPEnabledKey), Value: info.DHCP},
 			telemetry.Attr{Key: string(semconv.DHCPServerKey), Value: info.DHCPServer},
 			telemetry.Attr{Key: string(semconv.DefaultGatewayKey), Value: info.DefaultGateway},
 			telemetry.Attr{Key: string(semconv.SubnetMaskKey), Value: info.SubnetMask},
 			telemetry.Attr{Key: string(semconv.BootServerOptionKey), Value: info.DHCPBootServerOption},
-		); err != nil {
-			return err
-		}
-	}
-	return nil
+		)
+	})
 }
