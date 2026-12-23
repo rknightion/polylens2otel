@@ -39,6 +39,8 @@ Keep the state directory writable by the process. Startup fails if it cannot per
 
 The Compose reference expects a sibling `.env` file and a host configuration at `/opt/polylens2otel/config.yaml`. Keep `.env` mode `0600`; don't put credentials in the YAML file.
 
+The example's Watchtower labels schedule checks every five minutes with no cooldown delay when Watchtower uses container schedules.
+
 ```sh
 docker compose -f deploy/docker-compose.yaml config
 docker compose -f deploy/docker-compose.yaml up -d

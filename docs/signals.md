@@ -32,6 +32,8 @@ See the generated [telemetry reference](telemetry.md) for the complete OTLP metr
 | `polyphone.network.info` | `polyphone_network_info` | Current network configuration; dimensions are DHCP state, DHCP server, gateway, subnet mask, and boot-server option (never the phone address) |
 | `polyphone.calls` | `polyphone_calls_total` | New call-log records by `direction` (`placed`, `received`, or `missed`) |
 
+The packet counter adds the change in each phone's RX and TX totals on each poll. If a phone's total decreases, the counter adds the current total as packets observed since the reset. The first poll after an exporter restart adds the phone's current total.
+
 ## Metric series identity
 
 The shared device portion of metric-series identity uses only stable attributes:
@@ -122,5 +124,7 @@ collector reads each phone's `tcpIpApp.sntp.olsonTimezoneID` setting and applies
 that IANA timezone, including its daylight-saving rules, before emitting the
 event timestamp. A missing, unsupported, or invalid timezone fails the
 collector rather than emitting a guessed timestamp.
+
+Each phone's saved watermark is compared with all rows in a poll, regardless of their order or direction. Rows older than that watermark are not emitted, so a record that arrives late with an older start time is missed.
 
 Rows without parseable event timestamps are dropped. Duration is computed from `startTime` and `endTime`; deduplication uses `deviceId + startTime` because Lens returns a null CDR ID.
