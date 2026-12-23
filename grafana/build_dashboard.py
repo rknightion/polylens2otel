@@ -662,7 +662,7 @@ def _self_o11y(builder: v2.Builder) -> dict:
                         [
                             v2.prometheus(
                                 _gauge(f"polylens2otel_api_unexpected{{{TENANT}}}"),
-                                "{{source}} {{device_name}}",
+                                "{{source}} {{device_id}}",
                             )
                         ],
                     ),
