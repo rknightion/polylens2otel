@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rknightion/polylens2otel/internal/config"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
 )
 
@@ -32,19 +33,8 @@ func newTenantEmitter(base telemetry.Emitter, tenants []string) *tenantEmitter {
 }
 
 func (e *tenantEmitter) SetTenants(tenants []string) {
-	seen := make(map[string]struct{}, len(tenants))
-	clean := make([]string, 0, len(tenants))
-	for _, tenant := range tenants {
-		tenant = strings.TrimSpace(tenant)
-		if tenant == "" {
-			continue
-		}
-		if _, ok := seen[tenant]; ok {
-			continue
-		}
-		seen[tenant] = struct{}{}
-		clean = append(clean, tenant)
-	}
+	// The scope also accepts IDs returned by Lens discovery, not just configuration.
+	clean := config.NormalizeTenantIDs(tenants)
 	e.scope.mu.Lock()
 	e.scope.tenants = clean
 	e.scope.mu.Unlock()
