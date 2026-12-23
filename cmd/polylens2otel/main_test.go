@@ -108,6 +108,86 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
+type startupBuffer struct {
+	syncBuffer
+	cancel context.CancelFunc
+}
+
+func (b *startupBuffer) Write(p []byte) (int, error) {
+	if bytes.Contains(p, []byte(`"msg":"polylens2otel started"`)) {
+		b.cancel()
+	}
+	return b.syncBuffer.Write(p)
+}
+
+func TestRuntimeLensTickerPeriods(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/token":
+			_, _ = w.Write([]byte(`{"access_token":"canary","expires_in":3600}`))
+		case "/graphql":
+			_, _ = w.Write([]byte(`{"data":{"tenants":[{"id":"test"}],"tenant":{"inventory":{"deviceSearch":{"edges":[]}}},"meetingRecordLists":{"edges":[]}}}`))
+		default:
+			w.WriteHeader(http.StatusOK)
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("PL2O_LENS__CLIENT_ID", "test")
+	t.Setenv("PL2O_LENS__CLIENT_SECRET", t.Name())
+	t.Setenv("PL2O_LENS__TOKEN_URL", srv.URL+"/token")
+	t.Setenv("PL2O_LENS__GRAPHQL_URL", srv.URL+"/graphql")
+	t.Setenv("PL2O_LENS__STREAM__ENABLED", "false")
+	t.Setenv("PL2O_PHONE__ENABLED", "false")
+	t.Setenv("PL2O_OTLP__ENDPOINT", srv.URL)
+	t.Setenv("PL2O_OTLP__PROTOCOL", "http")
+	t.Setenv("PL2O_HEALTH__LISTEN", "127.0.0.1:0")
+	t.Setenv("PL2O_LOG__FORMAT", "json")
+	t.Setenv("PL2O_LOG__LEVEL", "info")
+	t.Setenv("PL2O_PROFILING__PYROSCOPE__ENDPOINT", "")
+
+	for _, tc := range []struct {
+		name, key, value string
+		disabled         bool
+	}{
+		{name: "devices zero", key: "lens_devices", value: "0s"},
+		{name: "active calls negative", key: "lens_active_calls", value: "-1s"},
+		{name: "firmware zero", key: "lens_firmware", value: "0s"},
+		{name: "CDR negative", key: "lens_cdr", value: "-1s"},
+		{name: "defaults"},
+		{name: "Lens disabled", key: "lens_devices", value: "0s", disabled: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.disabled {
+				t.Setenv("PL2O_LENS__CLIENT_ID", "")
+				t.Setenv("PL2O_LENS__CLIENT_SECRET", "")
+			}
+			if tc.key != "" {
+				t.Setenv("PL2O_COLLECTORS__"+strings.ToUpper(tc.key), tc.value)
+			}
+			stateDir := filepath.Join(t.TempDir(), "state")
+			t.Setenv("PL2O_STATE__DIR", stateDir)
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			stderr := &startupBuffer{cancel: cancel}
+			code := run(ctx, nil, &bytes.Buffer{}, stderr)
+			output := stderr.String()
+			if tc.key == "" || tc.disabled {
+				if code != 0 || ctx.Err() != context.Canceled {
+					t.Fatalf("runtime did not start cleanly (exit %d): %s", code, output)
+				}
+				return
+			}
+			if code != 1 || !strings.Contains(output, "validate configuration: collectors."+tc.key) {
+				t.Fatalf("want a configuration error naming collectors.%s (exit %d): %s", tc.key, code, output)
+			}
+			if _, err := os.Stat(stateDir); !os.IsNotExist(err) {
+				t.Fatalf("validation did not stop startup before state directory setup: stat error = %v", err)
+			}
+		})
+	}
+}
+
 func TestRuntimeHealthEndpointAndProbeLifecycle(t *testing.T) {
 	otlpSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
