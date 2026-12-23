@@ -1,3 +1,8 @@
+---
+kind: guide
+reader: operator
+---
+
 # Getting started
 
 ## Requirements

@@ -1,3 +1,8 @@
+---
+kind: guide
+reader: operator
+---
+
 # Configuration
 
 Precedence is defaults, YAML, then environment. Environment names start with `PL2O_`; double underscores represent nesting. For example, `otlp.endpoint` becomes `PL2O_OTLP__ENDPOINT`.

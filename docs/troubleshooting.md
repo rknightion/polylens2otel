@@ -1,3 +1,8 @@
+---
+kind: guide
+reader: operator
+---
+
 # Troubleshooting
 
 ## `api_disabled`
