@@ -22,6 +22,8 @@ Set `lens.tenants` to a list of tenant IDs. Leave it empty to query the tenant l
 
 Lens collection is enabled when both `lens.client_id` and `lens.client_secret` are set. They must be configured together. When both are absent, Lens polling, CDR collection and streaming are disabled; the exporter continues with self-observability and any explicit static phone targets.
 
+Before upgrading, set all Lens collector intervals to positive durations when Lens collection is enabled. The exporter rejects a zero or negative interval at startup; see the [environment reference](env-vars.md) for the affected settings.
+
 ## Phone targets
 
 Lens supplies each device's `internalIp`, but that value can be stale or wrong. `phone.targets` is a map from Lens device ID to a fixed host and takes precedence:
