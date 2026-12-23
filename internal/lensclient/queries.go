@@ -1,6 +1,9 @@
 package lensclient
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // Tenant is a Poly Lens tenant.
 type Tenant struct {
@@ -66,6 +69,7 @@ func (c *Client) Tenants(ctx context.Context) ([]Tenant, error) {
 func (c *Client) Devices(ctx context.Context, tenantID string) ([]Device, error) {
 	var all []Device
 	var nextToken *string
+	seenTokens := make(map[string]struct{})
 	for {
 		params := map[string]any{"pageSize": c.cfg.PageSize}
 		if nextToken != nil {
@@ -99,6 +103,10 @@ func (c *Client) Devices(ctx context.Context, tenantID string) ([]Device, error)
 		if page.NextToken == nil || *page.NextToken == "" {
 			return nil, ErrMissingNextToken
 		}
+		if _, seen := seenTokens[*page.NextToken]; seen {
+			return nil, errors.New("lens device pagination reported a repeated nextToken")
+		}
+		seenTokens[*page.NextToken] = struct{}{}
 		nextToken = page.NextToken
 	}
 }
