@@ -1,3 +1,8 @@
+---
+kind: reference
+reader: contributor
+---
+
 # Backend verification
 
 This page records retrieval proof from the configured Grafana Cloud backends.

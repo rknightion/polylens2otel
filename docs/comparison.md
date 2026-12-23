@@ -1,3 +1,8 @@
+---
+kind: explanation
+reader: operator
+---
+
 # Comparison and omissions
 
 ## Call quality

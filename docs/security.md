@@ -1,3 +1,8 @@
+---
+kind: explanation
+reader: operator
+---
+
 # Security
 
 ## Read-only boundaries
