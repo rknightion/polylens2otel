@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.6.2](https://github.com/rknightion/polylens2otel/compare/v0.6.1...v0.6.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **cdr:** attribute collector health to its tenant ([#461](https://github.com/rknightion/polylens2otel/issues/461)) ([49ae56c](https://github.com/rknightion/polylens2otel/commit/49ae56c56e59fa21f636ba7247e430a60798f23c))
+* **config:** reject non-positive active Lens ticker periods ([#452](https://github.com/rknightion/polylens2otel/issues/452)) ([49e6b46](https://github.com/rknightion/polylens2otel/commit/49e6b46293502fe19a34184e14888ed02860719b))
+* **lens:** stop traversal on repeated pagination cursors ([#469](https://github.com/rknightion/polylens2otel/issues/469)) ([1e3f7ed](https://github.com/rknightion/polylens2otel/commit/1e3f7ed07862cde23086467a801dd792189941dd))
+* normalise configured Lens tenant IDs ([#474](https://github.com/rknightion/polylens2otel/issues/474)) ([9dc3b82](https://github.com/rknightion/polylens2otel/commit/9dc3b82f33e26f3b73cc835ec934caa48b662b26))
+* **phone:** add packet deltas to cumulative counters ([#453](https://github.com/rknightion/polylens2otel/issues/453)) ([f48858a](https://github.com/rknightion/polylens2otel/commit/f48858aa2faa9ad62d4ca3eff6f3caeb20c420d5))
+* **phone:** check call eligibility against the saved watermark ([#450](https://github.com/rknightion/polylens2otel/issues/450)) ([bb310c9](https://github.com/rknightion/polylens2otel/commit/bb310c95950a5c4bbd739baf242964ba0d8213c9))
+* **phone:** continue polling after handset read failures ([#472](https://github.com/rknightion/polylens2otel/issues/472)) ([91639db](https://github.com/rknightion/polylens2otel/commit/91639db61b9ef0c78f4f850657f8771266bb57ea))
+* **phone:** count non-fatal probe errors per collector ([#463](https://github.com/rknightion/polylens2otel/issues/463)) ([69e6faf](https://github.com/rknightion/polylens2otel/commit/69e6faf2a647e22789c622a287ff04be96677bb6))
+* **phone:** honour and validate configured polling intervals ([#466](https://github.com/rknightion/polylens2otel/issues/466)) ([5e6ef13](https://github.com/rknightion/polylens2otel/commit/5e6ef1352b8b110b1392ffeb211e8d3e1719841d))
+
+
+### Performance
+
+* **lens:** deduplicate firmware lookups within each poll ([#459](https://github.com/rknightion/polylens2otel/issues/459)) ([d84a895](https://github.com/rknightion/polylens2otel/commit/d84a8958b15456f1eec8a721d50d0b37bbe3d215))
+
+
+### Refactoring
+
+* share atomic watermark file replacement ([#465](https://github.com/rknightion/polylens2otel/issues/465)) ([dc46800](https://github.com/rknightion/polylens2otel/commit/dc468009f6e3375890cfb1b5145a93b8f95a4aa3))
+
 ## [0.6.1](https://github.com/rknightion/polylens2otel/compare/v0.6.0...v0.6.1) (2026-12-23)
 
 
