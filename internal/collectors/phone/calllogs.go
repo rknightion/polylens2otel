@@ -66,6 +66,7 @@ func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitt
 		if err != nil {
 			return fmt.Errorf("load phone %s call-log watermark: %w", target.Device.ID, err)
 		}
+		savedStartTime := checkpoint.StartTime
 		seen := make(map[string]struct{}, len(checkpoint.Keys))
 		for _, key := range checkpoint.Keys {
 			seen[key] = struct{}{}
@@ -82,7 +83,7 @@ func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitt
 				continue
 			}
 			key := callLogKey(target.Device.ID, row.StartTime)
-			if !callLogIsNew(key, start, checkpoint, seen) {
+			if !callLogIsNew(key, start, savedStartTime, seen) {
 				continue
 			}
 			attrs := []telemetry.Attr{
@@ -201,14 +202,14 @@ type callLogWatermark struct {
 
 func callLogKey(deviceID, startTime string) string { return deviceID + "\x00" + startTime }
 
-func callLogIsNew(key string, start time.Time, watermark callLogWatermark, seen map[string]struct{}) bool {
+func callLogIsNew(key string, start time.Time, savedStartTime string, seen map[string]struct{}) bool {
 	if _, ok := seen[key]; ok {
 		return false
 	}
-	if watermark.StartTime == "" {
+	if savedStartTime == "" {
 		return true
 	}
-	checkpoint, err := time.Parse(time.RFC3339Nano, watermark.StartTime)
+	checkpoint, err := time.Parse(time.RFC3339Nano, savedStartTime)
 	return err != nil || !start.Before(checkpoint)
 }
 
