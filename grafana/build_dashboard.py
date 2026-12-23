@@ -719,7 +719,7 @@ def _self_o11y(builder: v2.Builder) -> dict:
                     ),
                     _ts(
                         builder,
-                        "Time since stream message",
+                        "Stream message reset to zero",
                         [
                             v2.prometheus(
                                 _gauge(f"polylens2otel_stream_last_message_seconds{{{TENANT}}}"),
@@ -727,6 +727,10 @@ def _self_o11y(builder: v2.Builder) -> dict:
                             )
                         ],
                         unit="s",
+                        description=(
+                            "The exporter records zero seconds when it receives a device stream update. "
+                            "The value does not measure elapsed time between messages."
+                        ),
                     ),
                     _ts(
                         builder,
