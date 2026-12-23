@@ -167,13 +167,20 @@ func (c *firmwareCollector) Collect(ctx context.Context, emitter telemetry.Emitt
 	if err != nil {
 		return err
 	}
+	versions := make(map[string]string)
 	for _, entry := range devices {
-		firmware, err := c.client.LatestFirmware(ctx, entry.device.ProductID)
-		if err != nil {
-			return fmt.Errorf("get latest firmware for device %s: %w", entry.device.ID, err)
+		productID := entry.device.ProductID
+		version, ok := versions[productID]
+		if !ok {
+			firmware, err := c.client.LatestFirmware(ctx, productID)
+			if err != nil {
+				return fmt.Errorf("get latest firmware for device %s: %w", entry.device.ID, err)
+			}
+			version = firmware.Version
+			versions[productID] = version
 		}
 		current := 0.0
-		if entry.device.SoftwareVersion == firmware.Version {
+		if entry.device.SoftwareVersion == version {
 			current = 1
 		}
 		if err := withDevice(emitter.WithTenant(entry.tenantID), entry.device).Gauge(ctx, semconv.PolylensDeviceFirmwareCurrentName, current); err != nil {
