@@ -20,7 +20,7 @@ The generated [environment reference](env-vars.md) describes every key.
 
 Set `lens.tenants` to a list of tenant IDs. Leave it empty to query the tenant list and discover them. Every emitted metric, log and span receives `tenant.id` at the telemetry boundary.
 
-The exporter trims whitespace from configured IDs, ignores blank entries and keeps the first occurrence of each ID. Before upgrading, replace a list containing only blank entries with valid IDs or an empty list. Otherwise, the exporter rejects the configuration at startup.
+At startup, the exporter trims whitespace from configured or discovered IDs, ignores blank entries and keeps the first occurrence of each ID. Before upgrading, replace a configured list containing only blank entries with valid IDs or an empty list. Otherwise, the exporter rejects the configuration at startup.
 
 Lens collection is enabled when both `lens.client_id` and `lens.client_secret` are set. They must be configured together. When both are absent, Lens polling, CDR collection and streaming are disabled; the exporter continues with self-observability and any explicit static phone targets.
 
