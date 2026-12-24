@@ -3,8 +3,10 @@ package lens
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -174,6 +176,54 @@ func TestDevicesCollectorRejectsDeviceCountOverMax(t *testing.T) {
 	if !recorder.HasMetric(semconv.APIUnexpectedName, map[string]string{string(semconv.SourceKey): "lens"}, 1) {
 		t.Fatal("missing api.unexpected metric for cardinality guard failure")
 	}
+}
+
+func TestDevicesCollectorNormalizesDiscoveredTenants(t *testing.T) {
+	client := &discoveringLens{fixtureLens: fixtureClient(t), tenants: []lensclient.Tenant{
+		{ID: " tenant-b "}, {ID: "tenant-b"}, {ID: "  "}, {ID: ""}, {ID: "tenant-a\n"}, {ID: "tenant-a"},
+	}}
+	recorder := telemetrytest.New()
+	registry := collector.NewRegistry()
+	Register(collector.Deps{
+		Config: &config.Config{
+			Collectors:  config.CollectorConfig{LensDevices: time.Minute},
+			Cardinality: config.CardinalityConfig{MaxDevices: 100},
+		},
+		Registry: registry,
+		Services: map[string]any{serviceName: client},
+	})
+
+	if err := collectorByID(t, registry, devicesID).Collect(context.Background(), recorder.Emitter()); err != nil {
+		t.Fatalf("Collect() error = %v", err)
+	}
+
+	if want := []string{"tenant-b", "tenant-a"}; !slices.Equal(client.queried, want) {
+		t.Fatalf("Devices() tenants = %q, want %q", client.queried, want)
+	}
+	stamped := make(map[string]bool)
+	for _, metric := range recorder.Metrics() {
+		if metric.Name == semconv.PolylensDeviceConnectedName {
+			stamped[metric.Attrs[string(semconv.TenantIDKey)]] = true
+		}
+	}
+	if want := map[string]bool{"tenant-b": true, "tenant-a": true}; !maps.Equal(stamped, want) {
+		t.Fatalf("stamped tenants = %v, want %v", stamped, want)
+	}
+}
+
+type discoveringLens struct {
+	*fixtureLens
+	tenants []lensclient.Tenant
+	queried []string
+}
+
+func (c *discoveringLens) Tenants(context.Context) ([]lensclient.Tenant, error) {
+	return c.tenants, nil
+}
+
+func (c *discoveringLens) Devices(ctx context.Context, tenantID string) ([]lensclient.Device, error) {
+	c.queried = append(c.queried, tenantID)
+	return c.fixtureLens.Devices(ctx, tenantID)
 }
 
 func registerFixtureCollectors(t *testing.T, client *fixtureLens, maxDevices int) *collector.Registry {
