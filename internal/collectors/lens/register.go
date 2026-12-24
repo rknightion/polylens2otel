@@ -233,7 +233,7 @@ func (c baseCollector) resolveTenants(ctx context.Context) ([]string, error) {
 	for _, tenant := range tenants {
 		ids = append(ids, tenant.ID)
 	}
-	return ids, nil
+	return config.NormalizeTenantIDs(ids), nil
 }
 
 func withDevice(emitter telemetry.Emitter, device lensclient.Device) telemetry.Emitter {
