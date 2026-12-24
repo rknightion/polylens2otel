@@ -274,6 +274,7 @@ func discoverDevices(ctx context.Context, lens *lensclient.Client, configured []
 			tenantIDs = append(tenantIDs, tenant.ID)
 		}
 	}
+	tenantIDs = config.NormalizeTenantIDs(tenantIDs)
 	devices := make([]lensclient.Device, 0)
 	for _, tenantID := range tenantIDs {
 		found, err := lens.Devices(ctx, tenantID)
