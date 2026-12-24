@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.4](https://github.com/rknightion/polylens2otel/compare/v0.6.3...v0.6.4) (2026-12-24)
+
+
+### Bug Fixes
+
+* **lens:** normalise discovered tenant ids ([#487](https://github.com/rknightion/polylens2otel/issues/487)) ([0a39570](https://github.com/rknightion/polylens2otel/commit/0a39570bb7a82bb31220bfa114b94b582753cc9b))
+
 ## [0.6.3](https://github.com/rknightion/polylens2otel/compare/v0.6.2...v0.6.3) (2026-12-24)
 
 
