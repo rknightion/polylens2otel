@@ -32,12 +32,14 @@ func TestRuntimeTenantScope(t *testing.T) {
 	for _, tc := range []struct {
 		name, yaml, reject string
 		lens               bool
+		discovered         []string
 		want               []string
 		discover           int
 	}{
 		{name: "configured", yaml: "tenants: [tenant-b, tenant-b, ' tenant-a  ', ' ', tenant-a]", lens: true, want: []string{"tenant-b", "tenant-a"}},
 		{name: "omitted", lens: true, want: []string{"tenant-discovered"}, discover: 1},
 		{name: "empty", yaml: "tenants: []", lens: true, want: []string{"tenant-discovered"}, discover: 1},
+		{name: "discovered normalized", lens: true, discovered: []string{"tenant-b", "tenant-b", " tenant-a  ", " ", "tenant-a"}, want: []string{"tenant-b", "tenant-a"}, discover: 1},
 		{name: "blank", yaml: "tenants: ['', '  ']", lens: true, reject: "lens.tenants must contain at least one non-blank ID"},
 		{name: "static", yaml: "tenants: [' tenant-a ', '', tenant-a]", want: []string{"tenant-a"}},
 		{name: "static default", want: []string{"_discovery"}},
@@ -74,7 +76,22 @@ func TestRuntimeTenantScope(t *testing.T) {
 						fmt.Fprint(w, `{"data":{"meetingRecordLists":{"edges":[]}}}`)
 					default:
 						listTenants++
-						fmt.Fprint(w, `{"data":{"tenants":[{"id":"tenant-discovered"}]}}`)
+						ids := tc.discovered
+						if len(ids) == 0 {
+							ids = []string{"tenant-discovered"}
+						}
+						type tenantRow struct {
+							ID string `json:"id"`
+						}
+						rows := make([]tenantRow, 0, len(ids))
+						for _, id := range ids {
+							rows = append(rows, tenantRow{ID: id})
+						}
+						if err := json.NewEncoder(w).Encode(map[string]any{
+							"data": map[string]any{"tenants": rows},
+						}); err != nil {
+							t.Error(err)
+						}
 					}
 				}
 			}))
