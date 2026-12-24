@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.3](https://github.com/rknightion/polylens2otel/compare/v0.6.2...v0.6.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* **lens:** normalise discovered tenant IDs before device and CDR collection ([#482](https://github.com/rknightion/polylens2otel/issues/482)) ([eb86f5d](https://github.com/rknightion/polylens2otel/commit/eb86f5d6055f16c4ef1aa3f7127eaa3b8e4bc735))
+
 ## [0.6.2](https://github.com/rknightion/polylens2otel/compare/v0.6.1...v0.6.2) (2026-12-23)
 
 
