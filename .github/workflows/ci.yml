@@ -23,7 +23,7 @@ jobs:
   changes:
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/changes.yml@296391240ac63a6a9b2d9a1682ff0fe0d96e04f6 # v1.65.0
+    uses: rknightion/.github/.github/workflows/changes.yml@257cc4ef4873e83d71b3f6b764a94ced14d95bc9 # v1.65.1
     with:
       version-files: |
         # release-please's extra-files: the chart's two top-level version keys and the README badge
@@ -59,7 +59,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - uses: rknightion/.github/.github/actions/setup-uv@296391240ac63a6a9b2d9a1682ff0fe0d96e04f6 # v1.65.0
+      - uses: rknightion/.github/.github/actions/setup-uv@257cc4ef4873e83d71b3f6b764a94ced14d95bc9 # v1.65.1
       - run: uv sync --locked
       # Python static checks and the other Go checks run in their own jobs.
       - name: build / check
@@ -80,11 +80,11 @@ jobs:
       # Page kinds, links and headings. This job is never gated on changes, so it also runs on a
       # documentation-only pull request.
       - name: Check the docs
-        uses: rknightion/.github/.github/actions/docs-check@296391240ac63a6a9b2d9a1682ff0fe0d96e04f6 # v1.65.0
+        uses: rknightion/.github/.github/actions/docs-check@257cc4ef4873e83d71b3f6b764a94ced14d95bc9 # v1.65.1
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         with:
           just-version: '1.60.0'
-      - uses: rknightion/.github/.github/actions/setup-uv@296391240ac63a6a9b2d9a1682ff0fe0d96e04f6 # v1.65.0
+      - uses: rknightion/.github/.github/actions/setup-uv@257cc4ef4873e83d71b3f6b764a94ced14d95bc9 # v1.65.1
       - run: uv sync --locked
       - run: |
           just _python-fmt-check
@@ -203,7 +203,7 @@ jobs:
           just-version: '1.60.0'
       - name: Verify generated configuration documentation
         run: just _configdoc-check
-      - uses: rknightion/.github/.github/actions/setup-uv@296391240ac63a6a9b2d9a1682ff0fe0d96e04f6 # v1.65.0
+      - uses: rknightion/.github/.github/actions/setup-uv@257cc4ef4873e83d71b3f6b764a94ced14d95bc9 # v1.65.1
       - run: uv sync --locked
       - name: Verify dashboards and alert rules
         run: |
@@ -230,7 +230,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - uses: rknightion/.github/.github/actions/setup-just@296391240ac63a6a9b2d9a1682ff0fe0d96e04f6 # v1.65.0
+      - uses: rknightion/.github/.github/actions/setup-just@257cc4ef4873e83d71b3f6b764a94ced14d95bc9 # v1.65.1
         with:
           just-version: '1.59.0'
       - name: Verify Weaver registry and generated semconv files
@@ -243,7 +243,7 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@296391240ac63a6a9b2d9a1682ff0fe0d96e04f6 # v1.65.0
+    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@257cc4ef4873e83d71b3f6b764a94ced14d95bc9 # v1.65.1
 
   # zizmor fails a pull request on any finding (enforce); push runs upload SARIF instead.
   zizmor:
@@ -251,7 +251,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: rknightion/.github/.github/workflows/zizmor.yml@296391240ac63a6a9b2d9a1682ff0fe0d96e04f6 # v1.65.0
+    uses: rknightion/.github/.github/workflows/zizmor.yml@257cc4ef4873e83d71b3f6b764a94ced14d95bc9 # v1.65.1
     with:
       enforce: true
 
