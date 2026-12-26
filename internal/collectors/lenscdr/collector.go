@@ -79,10 +79,8 @@ func (c *Collector) Collect(ctx context.Context, emitter telemetry.Emitter) erro
 	if err != nil {
 		return fmt.Errorf("load CDR watermark: %w", err)
 	}
-	seen := make(map[string]struct{}, len(wm.Keys))
-	for _, key := range wm.Keys {
-		seen[key] = struct{}{}
-	}
+	wm.Normalize()
+	seen := wm.SeenSet()
 	checkpoint := wm
 	tenantEmitter := emitter.WithTenant(c.tenantID)
 	var after *string
@@ -145,6 +143,7 @@ func (c *Collector) Collect(ctx context.Context, emitter telemetry.Emitter) erro
 		seenCursors[*page.EndCursor] = struct{}{}
 		after = page.EndCursor
 	}
+	wm.Prune(watermarkfile.DefaultWindow, watermarkfile.DefaultMaxSeen)
 	if err := c.saveWatermark(wm); err != nil {
 		_ = tenantEmitter.Counter(ctx, semconv.CheckpointPersistErrorsName, 1, telemetry.Attr{Key: string(semconv.IoM7kniExporterCollectorNameKey), Value: collectorID})
 		return fmt.Errorf("persist CDR watermark: %w", err)

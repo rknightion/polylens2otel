@@ -123,7 +123,7 @@ func TestCallLogsMixedSnapshotUsesSavedWatermark(t *testing.T) {
 	placed := row(placedStart)
 	api.callLogs = phoneclient.CallLogs{
 		Placed:   []json.RawMessage{placed, placed},
-		Received: []json.RawMessage{row(receivedStart), previous, row("2026-01-15T09:00:00")},
+		Received: []json.RawMessage{row(receivedStart), previous, row("2026-01-10T09:00:00")},
 	}
 	recorder := telemetrytest.New()
 	if err := collector.Collect(t.Context(), recorder.Emitter()); err != nil {

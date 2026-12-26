@@ -70,11 +70,9 @@ func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitt
 		if err != nil {
 			return fmt.Errorf("load phone %s call-log watermark: %w", target.Device.ID, err)
 		}
+		checkpoint.Normalize()
 		saved := checkpoint.State
-		seen := make(map[string]struct{}, len(checkpoint.Keys))
-		for _, key := range checkpoint.Keys {
-			seen[key] = struct{}{}
-		}
+		seen := saved.SeenSet()
 		if ctx.Err() != nil {
 			return nil
 		}
@@ -116,6 +114,7 @@ func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitt
 				return fmt.Errorf("emit phone %s call metric: %w", target.Device.ID, err)
 			}
 		}
+		checkpoint.Prune(watermarkfile.DefaultWindow, watermarkfile.DefaultMaxSeen)
 		if err := c.saveWatermark(target, checkpoint); err != nil {
 			return fmt.Errorf("persist phone %s call-log watermark: %w", target.Device.ID, err)
 		}

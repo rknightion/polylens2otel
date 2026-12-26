@@ -133,6 +133,6 @@ that IANA timezone, including its daylight-saving rules, before emitting the
 event timestamp. A missing, unsupported, or invalid timezone fails the
 collector rather than emitting a guessed timestamp.
 
-Each phone's saved watermark is compared with all rows in a poll, regardless of their order or direction. Rows older than that watermark are not emitted, so a record that arrives late with an older start time is missed.
+Both Lens CDR and phone call-log checkpoints keep a monotonic floor behind the latest emitted start time together with a bounded set of emitted deduplication keys at or after that floor. Late-completing calls that started within the lookback window are emitted once regardless of poll order or direction, while older rows before the floor are ignored and existing pre-window checkpoints load without replaying earlier calls.
 
 Rows without parseable event timestamps are dropped. Duration is computed from `startTime` and `endTime`; deduplication uses `deviceId + startTime` because Lens returns a null CDR ID.

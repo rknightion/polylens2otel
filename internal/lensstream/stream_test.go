@@ -268,6 +268,73 @@ func TestRunDoesNotTreatMessageSilenceAsFailure(t *testing.T) {
 	}
 }
 
+func TestEmitDeviceAppliesDynamicDeviceMetadata(t *testing.T) {
+	t.Parallel()
+	var current atomic.Pointer[DeviceMetadata]
+	current.Store(&DeviceMetadata{Model: "Edge E350", SiteID: "site-1", SiteName: "Home"})
+
+	recorder := telemetrytest.New()
+	stream := New(Config{
+		Emitter: recorder.Emitter(),
+		DeviceMetadata: func(tenantID, deviceID, _ string) (DeviceMetadata, bool) {
+			if tenantID != "tenant-a" || deviceID != "482567139733" {
+				return DeviceMetadata{}, false
+			}
+			return *current.Load(), true
+		},
+	})
+
+	payload := func(siteID any) map[string]any {
+		return map[string]any{
+			"data": map[string]any{
+				"deviceStream": map[string]any{
+					"connected":  true,
+					"id":         "482567139733",
+					"macAddress": "48:25:67:13:97:33",
+					"name":       "deskie",
+					"productId":  "PID-EDGE-E350",
+					"siteId":     siteID,
+					"tenantId":   "tenant-a",
+				},
+			},
+		}
+	}
+
+	if err := stream.emitDevice(t.Context(), payload("site-1")); err != nil {
+		t.Fatalf("emitDevice(1) error = %v", err)
+	}
+	if !recorder.HasMetric(semconv.PolylensDeviceConnectedName, map[string]string{
+		string(semconv.DeviceModelKey): "Edge E350",
+		string(semconv.SiteNameKey):    "Home",
+	}, 1) {
+		t.Fatalf("first emit missing inventory model/site: %+v", recorder.Metrics())
+	}
+
+	current.Store(&DeviceMetadata{Model: "Edge E350 Rev2", SiteID: "site-1", SiteName: "Office"})
+	if err := stream.emitDevice(t.Context(), payload("site-1")); err != nil {
+		t.Fatalf("emitDevice(2) error = %v", err)
+	}
+	if !recorder.HasMetric(semconv.PolylensDeviceConnectedName, map[string]string{
+		string(semconv.DeviceModelKey): "Edge E350 Rev2",
+		string(semconv.SiteNameKey):    "Office",
+	}, 1) {
+		t.Fatalf("second emit did not pick up refreshed model/site: %+v", recorder.Metrics())
+	}
+
+	if err := stream.emitDevice(t.Context(), payload(nil)); err != nil {
+		t.Fatalf("emitDevice(3) error = %v", err)
+	}
+	var lastConnected telemetrytest.Metric
+	for _, m := range recorder.Metrics() {
+		if m.Name == semconv.PolylensDeviceConnectedName {
+			lastConnected = m
+		}
+	}
+	if got := lastConnected.Attrs[string(semconv.SiteNameKey)]; got != "" {
+		t.Fatalf("empty siteId emitted stale site.name = %q", got)
+	}
+}
+
 func websocketServer(t *testing.T, handler func(context.Context, *http.Request, *websocket.Conn) error) *httptest.Server {
 	t.Helper()
 	errs := make(chan error, 32)

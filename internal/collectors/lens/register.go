@@ -1,9 +1,13 @@
 package lens
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
+	"sync"
 	"time"
 
 	"github.com/rknightion/polylens2otel/internal/collector"
@@ -53,7 +57,22 @@ type devicesCollector struct {
 	now func() time.Time
 }
 
-type activeCallsCollector struct{ baseCollector }
+type activeDeviceKey struct {
+	tenantID string
+	deviceID string
+}
+
+type activeCallSeries struct {
+	tenantID string
+	device   telemetry.Device
+	state    string
+}
+
+type activeCallsCollector struct {
+	baseCollector
+	mu     sync.Mutex
+	active map[activeDeviceKey]map[activeCallSeries]struct{}
+}
 type firmwareCollector struct{ baseCollector }
 
 // Register adds the polling Lens collectors to the registry.
@@ -143,23 +162,125 @@ func (c *activeCallsCollector) Collect(ctx context.Context, emitter telemetry.Em
 	if err != nil {
 		return err
 	}
+	seenDevices := make(map[activeDeviceKey]struct{}, len(devices))
 	for _, entry := range devices {
 		calls, err := c.client.ActiveCalls(ctx, entry.device.ID)
 		if err != nil {
 			return fmt.Errorf("list active calls for device %s: %w", entry.device.ID, err)
 		}
+		key := activeDeviceKey{tenantID: entry.tenantID, deviceID: entry.device.ID}
+		seenDevices[key] = struct{}{}
+
 		byState := make(map[string]float64)
 		for _, call := range calls {
 			byState[call.State]++
 		}
-		deviceEmitter := withDevice(emitter.WithTenant(entry.tenantID), entry.device)
+		dev := deviceSeriesAttributes(entry.device)
+		current := make(map[activeCallSeries]float64, len(byState))
+		states := make([]string, 0, len(byState))
 		for state, count := range byState {
-			if err := deviceEmitter.Gauge(ctx, semconv.PolylensDeviceActiveCallsName, count, telemetry.Attr{Key: string(semconv.StateKey), Value: state}); err != nil {
+			current[activeCallSeries{tenantID: entry.tenantID, device: dev, state: state}] = count
+			states = append(states, state)
+		}
+		slices.Sort(states)
+
+		prev := c.snapshotDevice(key)
+		next := maps.Clone(prev)
+		if next == nil && len(current) > 0 {
+			next = make(map[activeCallSeries]struct{}, len(current))
+		}
+		deviceEmitter := withDevice(emitter.WithTenant(entry.tenantID), entry.device)
+		for _, state := range states {
+			s := activeCallSeries{tenantID: entry.tenantID, device: dev, state: state}
+			if err := deviceEmitter.Gauge(ctx, semconv.PolylensDeviceActiveCallsName, current[s], telemetry.Attr{Key: string(semconv.StateKey), Value: state}); err != nil {
+				c.storeDevice(key, next)
 				return err
 			}
+			next[s] = struct{}{}
 		}
+		for _, s := range sortedSeries(prev) {
+			if _, stillActive := current[s]; stillActive {
+				continue
+			}
+			if err := emitter.WithTenant(s.tenantID).WithDevice(s.device).Gauge(ctx, semconv.PolylensDeviceActiveCallsName, 0, telemetry.Attr{Key: string(semconv.StateKey), Value: s.state}); err != nil {
+				c.storeDevice(key, next)
+				return err
+			}
+			delete(next, s)
+		}
+		c.storeDevice(key, next)
+	}
+
+	for _, key := range c.missingDevices(seenDevices) {
+		prev := c.snapshotDevice(key)
+		next := maps.Clone(prev)
+		for _, s := range sortedSeries(prev) {
+			if err := emitter.WithTenant(s.tenantID).WithDevice(s.device).Gauge(ctx, semconv.PolylensDeviceActiveCallsName, 0, telemetry.Attr{Key: string(semconv.StateKey), Value: s.state}); err != nil {
+				c.storeDevice(key, next)
+				return err
+			}
+			delete(next, s)
+		}
+		c.storeDevice(key, next)
 	}
 	return nil
+}
+
+func (c *activeCallsCollector) snapshotDevice(key activeDeviceKey) map[activeCallSeries]struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return maps.Clone(c.active[key])
+}
+
+func (c *activeCallsCollector) storeDevice(key activeDeviceKey, states map[activeCallSeries]struct{}) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(states) == 0 {
+		delete(c.active, key)
+		return
+	}
+	if c.active == nil {
+		c.active = make(map[activeDeviceKey]map[activeCallSeries]struct{})
+	}
+	c.active[key] = states
+}
+
+func (c *activeCallsCollector) missingDevices(seen map[activeDeviceKey]struct{}) []activeDeviceKey {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	missing := make([]activeDeviceKey, 0)
+	for key := range c.active {
+		if _, ok := seen[key]; !ok {
+			missing = append(missing, key)
+		}
+	}
+	slices.SortFunc(missing, func(a, b activeDeviceKey) int {
+		if order := cmp.Compare(a.tenantID, b.tenantID); order != 0 {
+			return order
+		}
+		return cmp.Compare(a.deviceID, b.deviceID)
+	})
+	return missing
+}
+
+func sortedSeries(series map[activeCallSeries]struct{}) []activeCallSeries {
+	out := make([]activeCallSeries, 0, len(series))
+	for s := range series {
+		out = append(out, s)
+	}
+	slices.SortFunc(out, func(a, b activeCallSeries) int {
+		if order := cmp.Compare(a.state, b.state); order != 0 {
+			return order
+		}
+		if order := cmp.Compare(a.device.Site, b.device.Site); order != 0 {
+			return order
+		}
+		if order := cmp.Compare(a.device.Model, b.device.Model); order != 0 {
+			return order
+		}
+		return cmp.Compare(a.device.Name, b.device.Name)
+	})
+	return out
 }
 
 func (c *firmwareCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
@@ -236,12 +357,18 @@ func (c baseCollector) resolveTenants(ctx context.Context) ([]string, error) {
 	return config.NormalizeTenantIDs(ids), nil
 }
 
-func withDevice(emitter telemetry.Emitter, device lensclient.Device) telemetry.Emitter {
+func deviceSeriesAttributes(device lensclient.Device) telemetry.Device {
 	site := ""
 	if device.Site != nil {
 		site = device.Site.Name
 	}
-	return emitter.WithDevice(telemetry.Device{
-		ID: device.ID, Name: device.Name, MAC: device.MACAddress, Model: device.HardwareModel, Site: site, IP: device.InternalIP,
-	})
+	return telemetry.Device{
+		ID: device.ID, Name: device.Name, MAC: device.MACAddress, Model: device.HardwareModel, Site: site,
+	}
+}
+
+func withDevice(emitter telemetry.Emitter, device lensclient.Device) telemetry.Emitter {
+	d := deviceSeriesAttributes(device)
+	d.IP = device.InternalIP
+	return emitter.WithDevice(d)
 }

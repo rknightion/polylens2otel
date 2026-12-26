@@ -200,6 +200,30 @@ func TestActiveCallsCollectorZerosClearedCallState(t *testing.T) {
 	}
 }
 
+func TestActiveCallsCollectorZerosDisappearedDevice(t *testing.T) {
+	client := fixtureClient(t)
+	registry := registerFixtureCollectors(t, client, 2)
+	activeCalls := collectorByID(t, registry, activeCallsID)
+	recorder := telemetrytest.New()
+
+	client.calls["482567139733"] = []lensclient.Call{{ID: "call-a", State: "connected"}}
+	if err := activeCalls.Collect(t.Context(), recorder.Emitter()); err != nil {
+		t.Fatalf("poll 1 Collect() error = %v", err)
+	}
+
+	client.devices = client.devices[1:]
+	if err := activeCalls.Collect(t.Context(), recorder.Emitter()); err != nil {
+		t.Fatalf("poll 2 Collect() error = %v", err)
+	}
+	if !recorder.HasMetric(semconv.PolylensDeviceActiveCallsName, map[string]string{
+		string(semconv.TenantIDKey): "tenant-a",
+		string(semconv.DeviceIDKey): "482567139733",
+		string(semconv.StateKey):    "connected",
+	}, 0) {
+		t.Fatalf("missing zeroed active_calls metric for disappeared device: %+v", recorder.Metrics())
+	}
+}
+
 func TestDevicesCollectorDropsInvalidEventTimestamp(t *testing.T) {
 	client := fixtureClient(t)
 	client.devices[0].LastDetected = "not-a-timestamp"

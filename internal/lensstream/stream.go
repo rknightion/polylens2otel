@@ -33,18 +33,27 @@ const subscription = `subscription DevStream($deviceIDs: [ID!]!) {
   }
 }`
 
+// DeviceMetadata supplies polled inventory attributes that deviceStream frames
+// omit (site.name) or report differently from deviceSearch (device.model).
+type DeviceMetadata struct {
+	Model    string
+	SiteID   string
+	SiteName string
+}
+
 // Config contains the subscription's runtime settings. Token or TokenSource
 // must return environment-backed application credentials; neither is included
 // in errors.
 type Config struct {
-	URL         string
-	Token       string
-	TokenSource func(context.Context) (string, error)
-	DeviceIDs   []string
-	AckTimeout  time.Duration
-	MinBackoff  time.Duration
-	MaxBackoff  time.Duration
-	Emitter     telemetry.Emitter
+	URL            string
+	Token          string
+	TokenSource    func(context.Context) (string, error)
+	DeviceIDs      []string
+	DeviceMetadata func(tenantID, deviceID, siteID string) (DeviceMetadata, bool)
+	AckTimeout     time.Duration
+	MinBackoff     time.Duration
+	MaxBackoff     time.Duration
+	Emitter        telemetry.Emitter
 }
 
 // Stream owns one graphql-transport-ws connection for all configured devices.
@@ -198,8 +207,18 @@ func (s *Stream) emitDevice(ctx context.Context, payload map[string]any) error {
 	if d.ID == "" || d.TenantID == "" {
 		return errors.New("lens stream device payload missing id or tenantId")
 	}
+	model := d.ProductID
+	site := ""
+	if s.cfg.DeviceMetadata != nil {
+		if meta, ok := s.cfg.DeviceMetadata(d.TenantID, d.ID, d.SiteID); ok {
+			model = meta.Model
+			if d.SiteID != "" && (meta.SiteID == "" || meta.SiteID == d.SiteID) {
+				site = meta.SiteName
+			}
+		}
+	}
 	emitter := s.cfg.Emitter.WithTenant(d.TenantID).WithDevice(telemetry.Device{
-		ID: d.ID, Name: d.Name, MAC: d.MACAddress, Model: d.ProductID, IP: d.ExternalIP,
+		ID: d.ID, Name: d.Name, MAC: d.MACAddress, Model: model, Site: site, IP: d.ExternalIP,
 	})
 	connected := 0.0
 	if d.Connected {
