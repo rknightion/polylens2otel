@@ -23,10 +23,13 @@ default:
     @just --list
 
 # Install idempotent repository-local development tooling.
-setup:
-    mkdir -p {{ tools_dir }}
+setup: _tools-helm-docs
     test -x {{ tools_dir }}/golangci-lint || GOBIN={{ tools_dir }} go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{ golangci_lint_version }}
     test -x {{ tools_dir }}/govulncheck || GOBIN={{ tools_dir }} go install golang.org/x/vuln/cmd/govulncheck@{{ govulncheck_version }}
+
+[private]
+_tools-helm-docs:
+    mkdir -p {{ tools_dir }}
     test -x {{ tools_dir }}/helm-docs || GOBIN={{ tools_dir }} go install github.com/norwoodj/helm-docs/cmd/helm-docs@{{ helm_docs_version }}
 
 # Install the source-gate tools and warm the locked Go caches for Cursor Cloud.
@@ -148,7 +151,11 @@ _configdoc-check:
 # Verify generated documentation, dashboards, and rules have no drift.
 [group('gen')]
 [no-exit-message]
-gen-check: _configdoc-check
+gen-check: _configdoc-check _grafana-gen-check
+
+[no-exit-message]
+[private]
+_grafana-gen-check:
     uv run --locked --directory grafana python build_dashboard.py --check
     uv run --locked --directory grafana python build_rules.py --check
 
@@ -193,7 +200,7 @@ gen:
 
 # Regenerate the Helm chart README.
 [group('gen')]
-docs: setup
+docs: _tools-helm-docs
     helm-docs --chart-search-root charts
 
 # Apply Go module metadata updates.

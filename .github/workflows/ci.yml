@@ -201,6 +201,10 @@ jobs:
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         with:
           just-version: '1.60.0'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
       - name: Verify generated configuration documentation
         run: just _configdoc-check
       - uses: rknightion/.github/.github/actions/setup-uv@28aeb18a5e015f3a2df873d98bcd2e79659a0ee4 # v1.65.3
@@ -208,7 +212,7 @@ jobs:
       - name: Verify dashboards and alert rules
         run: |
           if [[ -d grafana ]]; then
-            just gen-check
+            just _grafana-gen-check
             just _grafana-test
           else
             echo "::notice::Grafana artifacts are owned by pending lane L12; the final exact-SHA gate must execute this check."
@@ -255,6 +259,26 @@ jobs:
     with:
       enforce: true
 
+  # Helm keeps its own path-filtered push trigger; CI calls it only for pull requests.
+  helm:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/helm.yml
+
+  actionlint:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    uses: rknightion/.github/.github/workflows/actionlint.yml@28aeb18a5e015f3a2df873d98bcd2e79659a0ee4 # v1.65.3
+
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: write # same-repository failure comments
+    uses: rknightion/.github/.github/workflows/dependency-review.yml@28aeb18a5e015f3a2df873d98bcd2e79659a0ee4 # v1.65.3
+
   ci-success:
     name: ci-success
     runs-on: ubuntu-latest
@@ -263,7 +287,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # backlog freeze step reads the pull request file list
-    needs: [changes, build-test, python, lint, govulncheck, goreleaser-snapshot, docker-build, grafana, semconv, privacy-sweep, zizmor]
+    needs: [changes, build-test, python, lint, govulncheck, goreleaser-snapshot, docker-build, grafana, semconv, privacy-sweep, zizmor, helm, actionlint, dependency-review]
     steps:
       - name: Fail if any required job did not pass
         if: ${{ needs.python.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
@@ -294,11 +318,16 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         env:
           PRIVACY_SWEEP: ${{ needs.privacy-sweep.result }}
+          HELM: ${{ needs.helm.result }}
+          ACTIONLINT: ${{ needs.actionlint.result }}
+          DEPENDENCY_REVIEW: ${{ needs.dependency-review.result }}
         run: |
-          if [[ "$PRIVACY_SWEEP" != "success" ]]; then
-            echo "privacy-sweep: ${PRIVACY_SWEEP}; it must pass on a pull request"
-            exit 1
-          fi
+          for check in "privacy-sweep:$PRIVACY_SWEEP" "helm:$HELM" "actionlint:$ACTIONLINT" "dependency-review:$DEPENDENCY_REVIEW"; do
+            if [[ "$check" != *:success ]]; then
+              echo "${check}; it must pass on a pull request"
+              exit 1
+            fi
+          done
       # Two small guards run here instead of as jobs of their own: each takes seconds, and always()
       # keeps them running when an earlier step failed so neither is ever skipped.
       - name: checkout for the secret hygiene check
