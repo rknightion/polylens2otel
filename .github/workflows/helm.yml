@@ -6,9 +6,7 @@ on:
     paths:
       - "charts/**"
       - ".github/workflows/helm.yml"
-  # This required check must report for every PR; path filters here would leave
-  # unrelated PRs blocked waiting for a check that was never created.
-  pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -70,9 +68,9 @@ jobs:
     needs: [lint-template, helm-schema-validate]
     steps:
       - name: Fail if the required job did not pass
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        if: ${{ needs.lint-template.result != 'success' || needs.helm-schema-validate.result != 'success' }}
         run: |
-          echo "A required job failed or was cancelled: ${{ join(needs.*.result, ', ') }}"
+          echo "A required job did not pass: ${{ join(needs.*.result, ', ') }}"
           exit 1
       - name: All required jobs passed
         run: echo "helm-success — ${{ join(needs.*.result, ', ') }}"
