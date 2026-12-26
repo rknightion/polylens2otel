@@ -3,6 +3,7 @@ package phone
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -35,7 +36,7 @@ func TestStatusExportsCumulativePacketCounts(t *testing.T) {
 		}
 	})
 	emitter := telemetry.NewEmitter(provider.Meter("test"), lognoop.NewLoggerProvider().Logger("test"), tracenoop.NewTracerProvider().Tracer("test"))
-	scheduler := collector.NewScheduler(emitter)
+	scheduler := collector.NewScheduler(emitter, slog.Default())
 	ctx := t.Context()
 
 	steps := []struct {

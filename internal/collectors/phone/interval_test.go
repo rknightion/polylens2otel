@@ -2,6 +2,7 @@ package phone
 
 import (
 	"context"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
@@ -50,7 +51,7 @@ func TestConfiguredPhoneIntervalsReachScheduler(t *testing.T) {
 				}
 			})
 			emitter := telemetry.NewEmitter(provider.Meter("test"), lognoop.NewLoggerProvider().Logger("test"), tracenoop.NewTracerProvider().Tracer("test"))
-			scheduler := collector.NewScheduler(emitter)
+			scheduler := collector.NewScheduler(emitter, slog.Default())
 			registered := make(map[string]float64)
 			for _, c := range registry.Entries() {
 				registered[c.ID()] = c.Interval().Seconds()

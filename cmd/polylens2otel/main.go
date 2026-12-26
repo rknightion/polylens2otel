@@ -48,11 +48,16 @@ func runWithPhoneFactory(ctx context.Context, args []string, stdout, stderr io.W
 	configPath := flags.String("config", "", "path to YAML configuration")
 	showVersion := flags.Bool("version", false, "print version and exit")
 	healthcheck := flags.Bool("healthcheck", false, "probe /healthz and exit")
+	checkConfig := flags.Bool("check-config", false, "validate configuration and exit")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
 	if *showVersion && *healthcheck {
 		fmt.Fprintln(stderr, "cannot combine -version and -healthcheck")
+		return 2
+	}
+	if *checkConfig && (*showVersion || *healthcheck) {
+		fmt.Fprintln(stderr, "cannot combine -check-config with -version or -healthcheck")
 		return 2
 	}
 	if *showVersion {
@@ -82,6 +87,9 @@ func runWithPhoneFactory(ctx context.Context, args []string, stdout, stderr io.W
 	if err != nil {
 		fmt.Fprintf(stderr, "configure logging: %v\n", err)
 		return 1
+	}
+	if *checkConfig {
+		return 0
 	}
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
 		logger.Error("otel sdk error", "error", err)
@@ -220,7 +228,7 @@ func runWithPhoneFactory(ctx context.Context, args []string, stdout, stderr io.W
 		return 1
 	}
 
-	start("collector scheduler", func() error { return collector.NewScheduler(runtimeEmitter).Run(runCtx, registry) })
+	start("collector scheduler", func() error { return collector.NewScheduler(runtimeEmitter, logger).Run(runCtx, registry) })
 	if lens != nil && (runtimeCfg.Phone.Enabled || runtimeCfg.Lens.Stream.Enabled) {
 		start("Lens device discovery", func() error {
 			return refreshDevices(runCtx, &runtimeCfg, lens, runtimeEmitter, logger, devices, liveTargets, resolveTargets)
@@ -360,7 +368,7 @@ func ensureStateDir(path string) error {
 func newLogger(cfg config.LogConfig, writer io.Writer) (*slog.Logger, error) {
 	var level slog.Level
 	if err := level.UnmarshalText([]byte(cfg.Level)); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("log.level: %w", err)
 	}
 	opts := &slog.HandlerOptions{Level: level}
 	switch strings.ToLower(cfg.Format) {
@@ -369,7 +377,7 @@ func newLogger(cfg config.LogConfig, writer io.Writer) (*slog.Logger, error) {
 	case "text":
 		return slog.New(slog.NewTextHandler(writer, opts)), nil
 	default:
-		return nil, fmt.Errorf("log format must be json or text, got %q", cfg.Format)
+		return nil, fmt.Errorf("log.format must be json or text, got %q", cfg.Format)
 	}
 }
 

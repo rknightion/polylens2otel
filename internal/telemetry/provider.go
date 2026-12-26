@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -43,6 +44,9 @@ type Providers struct {
 }
 
 func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
+	if err := validateOTLPEnvHeaders(); err != nil {
+		return nil, err
+	}
 	var h map[string]string
 	if o.InstanceID != "" && o.Token != "" {
 		h = map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte(o.InstanceID+":"+o.Token))}
@@ -142,6 +146,30 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 	otel.SetMeterProvider(mp)
 	otel.SetTracerProvider(tp)
 	return &Providers{Emitter: NewEmitter(mp.Meter(o.ServiceName), lp.Logger(o.ServiceName), tp.Tracer(o.ServiceName)), metrics: mp, logs: lp, traces: tp}, nil
+}
+
+// The SDK reads environment settings before applying explicit exporter options.
+// Check its token and escape syntax first, leaving decoding and precedence to it.
+var otlpHeaderName = regexp.MustCompile("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
+
+func validateOTLPEnvHeaders() error {
+	for _, prefix := range []string{"", "METRICS_", "LOGS_", "TRACES_"} {
+		key := "OTEL_EXPORTER_OTLP_" + prefix + "HEADERS"
+		raw := os.Getenv(key)
+		if raw == "" {
+			continue
+		}
+		for pair := range strings.SplitSeq(raw, ",") {
+			name, value, found := strings.Cut(pair, "=")
+			if !found || !otlpHeaderName.MatchString(strings.TrimSpace(name)) {
+				return fmt.Errorf("invalid %s: expected comma-separated name=value pairs with valid header names", key)
+			}
+			if _, err := url.PathUnescape(value); err != nil {
+				return fmt.Errorf("invalid %s: check percent encoding in header values", key)
+			}
+		}
+	}
+	return nil
 }
 
 func refuseRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }

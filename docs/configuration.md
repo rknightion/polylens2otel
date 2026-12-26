@@ -26,8 +26,22 @@ For backends other than Grafana Cloud, leave `otlp.grafana_cloud` unset and pass
 | `OTEL_EXPORTER_OTLP_CERTIFICATE` | Path to a PEM file containing the CA certificates used to verify the receiver. |
 | `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` | Path to the PEM client certificate for mutual TLS. Set it together with the client key. |
 | `OTEL_EXPORTER_OTLP_CLIENT_KEY` | Path to the PEM private key for the client certificate. |
+| `OTEL_EXPORTER_OTLP_METRICS_HEADERS` | Headers for metrics. |
+| `OTEL_EXPORTER_OTLP_METRICS_CERTIFICATE` | CA certificates for metrics. |
+| `OTEL_EXPORTER_OTLP_METRICS_CLIENT_CERTIFICATE` | Client certificate for metrics. |
+| `OTEL_EXPORTER_OTLP_METRICS_CLIENT_KEY` | Client key for metrics. |
+| `OTEL_EXPORTER_OTLP_LOGS_HEADERS` | Headers for logs. |
+| `OTEL_EXPORTER_OTLP_LOGS_CERTIFICATE` | CA certificates for logs. |
+| `OTEL_EXPORTER_OTLP_LOGS_CLIENT_CERTIFICATE` | Client certificate for logs. |
+| `OTEL_EXPORTER_OTLP_LOGS_CLIENT_KEY` | Client key for logs. |
+| `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | Headers for traces. |
+| `OTEL_EXPORTER_OTLP_TRACES_CERTIFICATE` | CA certificates for traces. |
+| `OTEL_EXPORTER_OTLP_TRACES_CLIENT_CERTIFICATE` | Client certificate for traces. |
+| `OTEL_EXPORTER_OTLP_TRACES_CLIENT_KEY` | Client key for traces. |
 
-The SDK also accepts signal-specific forms, with `METRICS_`, `LOGS_` or `TRACES_` after `OTEL_EXPORTER_OTLP_`. For example, use `OTEL_EXPORTER_OTLP_LOGS_HEADERS` for logs only. HTTP exporters with either general or signal-specific headers do not follow redirects. Grafana Cloud credentials take precedence over environment headers; the Grafana Cloud HTTP path still refuses redirects and uses the system trust store rather than these certificate variables.
+A signal-specific header list replaces the general list for that signal. Signal-specific CA certificates and complete client certificate and key pairs take precedence over the general settings. Set both client certificate and key at the same scope.
+
+HTTP exporters with either general or signal-specific headers do not follow redirects. Grafana Cloud credentials replace all environment headers; the Grafana Cloud HTTP path still refuses redirects and uses the system trust store rather than these certificate variables. Before upgrading, check any inherited OTLP header variables and remove or update values you do not intend to send to the configured receiver.
 
 - **Compose:** The [reference Compose file](https://github.com/rknightion/polylens2otel/blob/main/deploy/docker-compose.yaml) forwards these variables from the environment or `deploy/.env`. Set certificate paths as seen inside the container and use a Compose override to mount those files read-only.
 - **Helm:** Put header variables in the Secret named by `existingSecret`. Put certificate paths in `extraEnv`, and mount the files read-only with `extraVolumes` and `extraVolumeMounts`.

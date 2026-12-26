@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -101,7 +102,7 @@ func TestFirmwareCollectorDeduplicatesProductLookups(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
 			recorder := telemetrytest.New()
-			err := collector.NewScheduler(recorder.Emitter()).RunOnce(ctx, firmware)
+			err := collector.NewScheduler(recorder.Emitter(), slog.Default()).RunOnce(ctx, firmware)
 			if poll.refresh {
 				if err != nil {
 					t.Fatalf("RunOnce() error = %v", err)
