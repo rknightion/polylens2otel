@@ -154,7 +154,7 @@ func New(cfg Config) (*Client, error) {
 func refuseRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 func (c *Client) Probe(ctx context.Context) (State, error) {
-	response, err := c.request(ctx, http.MethodGet, "device/info", nil, false)
+	response, err := c.request(ctx, http.MethodGet, "device/info", nil)
 	if err != nil {
 		return StateUnreachable, err
 	}
@@ -167,7 +167,7 @@ func (c *Client) Probe(ctx context.Context) (State, error) {
 		if challenge == "" {
 			return StateAuthFailed, nil
 		}
-		response, err = c.request(ctx, http.MethodGet, "device/info", nil, true)
+		response, err = c.requestWithDigest(ctx, http.MethodGet, "device/info", nil, challenge)
 		if err != nil {
 			return StateUnreachable, err
 		}
@@ -247,17 +247,18 @@ func (c *Client) authenticatedJSON(ctx context.Context, method, endpoint string,
 }
 
 func (c *Client) authenticatedRequest(ctx context.Context, method, endpoint string, body []byte) (*http.Response, error) {
-	response, err := c.request(ctx, method, endpoint, body, false)
+	response, err := c.request(ctx, method, endpoint, body)
 	if err != nil {
 		return nil, err
 	}
 	if response.StatusCode != http.StatusUnauthorized {
 		return response, nil
 	}
+	challenge := response.Header.Get("WWW-Authenticate")
 	if err := response.Body.Close(); err != nil {
 		return nil, fmt.Errorf("close unauthenticated phone response: %w", err)
 	}
-	return c.request(ctx, method, endpoint, body, true)
+	return c.requestWithDigest(ctx, method, endpoint, body, challenge)
 }
 
 // managementURL joins endpoint onto the management path, escaping every
@@ -273,7 +274,44 @@ func (c *Client) managementURL(endpoint string) (*url.URL, error) {
 	return joined, nil
 }
 
-func (c *Client) request(ctx context.Context, method, endpoint string, body []byte, withDigest bool) (*http.Response, error) {
+func (c *Client) request(ctx context.Context, method, endpoint string, body []byte) (*http.Response, error) {
+	request, err := c.newRequest(ctx, method, endpoint, body)
+	if err != nil {
+		return nil, err
+	}
+	return c.send(request)
+}
+
+func (c *Client) requestWithDigest(ctx context.Context, method, endpoint string, body []byte, challenge string) (*http.Response, error) {
+	request, err := c.newRequest(ctx, method, endpoint, body)
+	if err != nil {
+		return nil, err
+	}
+	authorization, err := digestAuthorization(challenge, request, c.username, c.password)
+	if err != nil {
+		// If the first response did not supply a usable challenge for this request,
+		// still allow one unauthenticated refresh at the same endpoint.
+		response, err := c.request(ctx, method, endpoint, body)
+		if err != nil {
+			return nil, err
+		}
+		if response.StatusCode != http.StatusUnauthorized {
+			return response, nil
+		}
+		challenge = response.Header.Get("WWW-Authenticate")
+		if err := response.Body.Close(); err != nil {
+			return nil, fmt.Errorf("close phone digest challenge response: %w", err)
+		}
+		authorization, err = digestAuthorization(challenge, request, c.username, c.password)
+		if err != nil {
+			return nil, err
+		}
+	}
+	request.Header.Set("Authorization", authorization)
+	return c.send(request)
+}
+
+func (c *Client) newRequest(ctx context.Context, method, endpoint string, body []byte) (*http.Request, error) {
 	url, err := c.managementURL(endpoint)
 	if err != nil {
 		return nil, err
@@ -285,36 +323,10 @@ func (c *Client) request(ctx context.Context, method, endpoint string, body []by
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
-	if !withDigest {
-		response, err := c.http.Do(request)
-		if err != nil {
-			return nil, fmt.Errorf("phone request: %w", err)
-		}
-		return response, nil
-	}
-	challengeResponse, err := c.http.Do(request)
-	if err != nil {
-		return nil, fmt.Errorf("phone request: %w", err)
-	}
-	if challengeResponse.StatusCode != http.StatusUnauthorized {
-		return challengeResponse, nil
-	}
-	challenge := challengeResponse.Header.Get("WWW-Authenticate")
-	if err := challengeResponse.Body.Close(); err != nil {
-		return nil, fmt.Errorf("close phone digest challenge response: %w", err)
-	}
-	authorization, err := digestAuthorization(challenge, request, c.username, c.password)
-	if err != nil {
-		return nil, err
-	}
-	request, err = http.NewRequestWithContext(ctx, method, url.String(), bytes.NewReader(body))
-	if err != nil {
-		return nil, fmt.Errorf("create phone request: %w", err)
-	}
-	if body != nil {
-		request.Header.Set("Content-Type", "application/json")
-	}
-	request.Header.Set("Authorization", authorization)
+	return request, nil
+}
+
+func (c *Client) send(request *http.Request) (*http.Response, error) {
 	response, err := c.http.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("phone request: %w", err)
