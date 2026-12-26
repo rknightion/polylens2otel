@@ -69,9 +69,13 @@ func TestGRPCHTTPSchemeEndpointIsAcceptedAsPlaintext(t *testing.T) {
 }
 
 func TestGrafanaCloudCredentialsSendBasicAuthorization(t *testing.T) {
+	t.Setenv("OTEL_EXPORTER_OTLP_HEADERS", "authorization=unused,x-example-header=unused")
 	h, _ := exportOneMetric(t, ProviderOptions{InstanceID: "1", Token: "secret"})
 	if v := h.Get("Authorization"); v != "Basic MTpzZWNyZXQ=" {
 		t.Fatalf("Authorization = %q", v)
+	}
+	if h.Get("x-example-header") != "" {
+		t.Fatal("environment header sent with Grafana credentials")
 	}
 }
 

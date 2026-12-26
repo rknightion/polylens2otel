@@ -14,7 +14,23 @@ Credentials are environment-only. The loader rejects a YAML file containing any 
 - Grafana Cloud token (optional; needed only with Grafana Cloud, and then set together with `otlp.grafana_cloud.instance_id`)
 - Pyroscope basic-auth password
 
-The generated [environment reference](env-vars.md) describes every key.
+The generated [environment reference](env-vars.md) describes the `PL2O_` keys.
+
+## OTLP authentication and TLS
+
+For backends other than Grafana Cloud, leave `otlp.grafana_cloud` unset and pass these OpenTelemetry SDK variables to the exporter process. Keep header values out of YAML and use a TLS endpoint when they carry credentials.
+
+| Setting | Purpose |
+| --- | --- |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Comma-separated `key=value` request headers for HTTP and gRPC. Percent-encode spaces and other special characters in values. |
+| `OTEL_EXPORTER_OTLP_CERTIFICATE` | Path to a PEM file containing the CA certificates used to verify the receiver. |
+| `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` | Path to the PEM client certificate for mutual TLS. Set it together with the client key. |
+| `OTEL_EXPORTER_OTLP_CLIENT_KEY` | Path to the PEM private key for the client certificate. |
+
+The SDK also accepts signal-specific forms, with `METRICS_`, `LOGS_` or `TRACES_` after `OTEL_EXPORTER_OTLP_`. For example, use `OTEL_EXPORTER_OTLP_LOGS_HEADERS` for logs only. HTTP exporters with either general or signal-specific headers do not follow redirects. Grafana Cloud credentials take precedence over environment headers; the Grafana Cloud HTTP path still refuses redirects and uses the system trust store rather than these certificate variables.
+
+- **Compose:** The [reference Compose file](https://github.com/rknightion/polylens2otel/blob/main/deploy/docker-compose.yaml) forwards these variables from the environment or `deploy/.env`. Set certificate paths as seen inside the container and use a Compose override to mount those files read-only.
+- **Helm:** Put header variables in the Secret named by `existingSecret`. Put certificate paths in `extraEnv`, and mount the files read-only with `extraVolumes` and `extraVolumeMounts`.
 
 ## Multiple tenants
 
