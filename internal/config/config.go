@@ -15,6 +15,8 @@ import (
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/providers/structs"
 	"github.com/knadh/koanf/v2"
+
+	"github.com/rknightion/polylens2otel/internal/lensurl"
 )
 
 const (
@@ -292,6 +294,15 @@ func (c Config) Validate() error {
 				return fmt.Errorf("phone.targets key %q must be a 12-hex-digit MAC when Lens credentials are absent", deviceID)
 			}
 		}
+	}
+	if err := lensurl.ValidateHTTPS("lens.token_url", c.Lens.TokenURL); err != nil {
+		return err
+	}
+	if err := lensurl.ValidateHTTPS("lens.graphql_url", c.Lens.GraphQLURL); err != nil {
+		return err
+	}
+	if err := lensurl.ValidateWSS("lens.websocket_url", c.Lens.WebSocketURL); err != nil {
+		return err
 	}
 	if c.Lens.PageSize < 1 || c.Lens.PageSize > 5000 {
 		return fmt.Errorf("lens.page_size must be between 1 and 5000")

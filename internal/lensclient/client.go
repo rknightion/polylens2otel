@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/rknightion/polylens2otel/internal/backoff"
+	"github.com/rknightion/polylens2otel/internal/lensurl"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
 	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
@@ -63,8 +64,11 @@ func (e *HTTPError) Error() string {
 
 // New creates a read-only Lens client.
 func New(cfg Config) (*Client, error) {
-	if strings.TrimSpace(cfg.TokenURL) == "" || strings.TrimSpace(cfg.GraphQLURL) == "" {
-		return nil, errors.New("lens token and GraphQL URLs are required")
+	if err := lensurl.ValidateHTTPS("TokenURL", cfg.TokenURL); err != nil {
+		return nil, err
+	}
+	if err := lensurl.ValidateHTTPS("GraphQLURL", cfg.GraphQLURL); err != nil {
+		return nil, err
 	}
 	if strings.TrimSpace(cfg.ClientID) == "" || strings.TrimSpace(cfg.ClientSecret) == "" {
 		return nil, errors.New("lens client credentials are required")
