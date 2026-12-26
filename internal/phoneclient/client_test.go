@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -84,8 +85,8 @@ func TestDeskieFixtureReadsUseDigestAndDecode(t *testing.T) {
 		t.Fatalf("ConfigGet() = %#v, %#v, %v", params, invalid, err)
 	}
 	server.Close() // Wait for handlers before reading their request counts.
-	if got, minimum := *requests, 2*len(fixtures); got < minimum {
-		t.Fatalf("requests = %d, want at least %d (digest challenges and authenticated requests)", got, minimum)
+	if got, want := *requests, 2*len(fixtures); got != want {
+		t.Fatalf("requests = %d, want %d (one challenge and one authenticated request per endpoint)", got, want)
 	}
 	for path := range fixtures {
 		if got := authenticated[path]; got != 1 {
@@ -122,6 +123,60 @@ func TestProbeClassifiesDigest401AsAuthFailed(t *testing.T) {
 	state, err := newTestClient(server.URL, testMAC).Probe(context.Background())
 	if err != nil || state != StateAuthFailed {
 		t.Fatalf("Probe() = %q, %v; want auth_failed, nil", state, err)
+	}
+}
+
+func TestDigestChallengeFallback(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		firstChallenge string
+		probe          bool
+		wantRequests   int
+		wantState      State
+	}{
+		{name: "probe refreshes an unsupported challenge", firstChallenge: `Basic realm="phone"`, probe: true, wantRequests: 3, wantState: StateOK},
+		{name: "probe refuses a missing challenge", probe: true, wantRequests: 1, wantState: StateAuthFailed},
+		{name: "management read refreshes a missing challenge", wantRequests: 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const freshChallenge = `Digest realm="phone", nonce="fresh-nonce", qop="auth", algorithm=MD5`
+			var step atomic.Int32
+			server, _ := tlsServer(t, testMAC, func(w http.ResponseWriter, r *http.Request) {
+				request := step.Add(1)
+				auth := r.Header.Get("Authorization")
+				if request <= 2 && auth != "" {
+					t.Error("authorization sent before a supported challenge")
+				}
+				switch request {
+				case 1:
+					if tc.firstChallenge != "" {
+						w.Header().Set("WWW-Authenticate", tc.firstChallenge)
+					}
+					w.WriteHeader(http.StatusUnauthorized)
+				case 2:
+					w.Header().Set("WWW-Authenticate", freshChallenge)
+					w.WriteHeader(http.StatusUnauthorized)
+				default:
+					if !strings.HasPrefix(auth, "Digest ") || !strings.Contains(auth, `nonce="fresh-nonce"`) {
+						t.Error("authenticated request did not answer the refreshed challenge")
+					}
+					_, _ = w.Write([]byte(`{"data":[]}`))
+				}
+			})
+			defer server.Close()
+
+			client := newTestClient(server.URL, testMAC)
+			if tc.probe {
+				if state, err := client.Probe(t.Context()); err != nil || state != tc.wantState {
+					t.Errorf("Probe() = %q, %v; want %q, nil", state, err, tc.wantState)
+				}
+			} else if _, err := client.LineInfo(t.Context()); err != nil {
+				t.Errorf("LineInfo() error = %v", err)
+			}
+			if got := int(step.Load()); got != tc.wantRequests {
+				t.Errorf("requests = %d, want %d", got, tc.wantRequests)
+			}
+		})
 	}
 }
 
