@@ -12,6 +12,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/rknightion/polylens2otel/internal/backoff"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
 	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
@@ -71,7 +72,8 @@ func (s *Stream) Run(ctx context.Context) error {
 				}
 				return fmt.Errorf("emit stream reconnect: %w", err)
 			}
-			if err := sleepContext(ctx, s.backoff(failures)); err != nil {
+			delay := backoff.Exponential(s.cfg.MinBackoff, s.cfg.MaxBackoff, failures)
+			if err := backoff.Sleep(ctx, delay); err != nil {
 				return contextResult(err)
 			}
 		}
@@ -233,31 +235,6 @@ func (s *Stream) write(ctx context.Context, conn *websocket.Conn, message frame)
 		return err
 	}
 	return conn.Write(ctx, websocket.MessageText, raw)
-}
-
-func (s *Stream) backoff(failures int) time.Duration {
-	d := s.cfg.MinBackoff
-	for range failures - 1 {
-		if d >= s.cfg.MaxBackoff/2 {
-			return s.cfg.MaxBackoff
-		}
-		d *= 2
-	}
-	if d > s.cfg.MaxBackoff {
-		return s.cfg.MaxBackoff
-	}
-	return d
-}
-
-func sleepContext(ctx context.Context, d time.Duration) error {
-	timer := time.NewTimer(d)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
 }
 
 func contextResult(err error) error {

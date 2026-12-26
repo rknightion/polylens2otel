@@ -12,7 +12,6 @@ OUT = ROOT / "dashboards" / "polylens2otel.json"
 FOLDER_OUT = ROOT / "dashboards" / "_folder.json"
 WAIVERS = ROOT / "grafana" / "waivers.json"
 
-PROM = {"prometheus": "${ds_prometheus}"}
 TENANT = 'tenant_id=~"$tenant"'
 FLEET = TENANT + ',site_name=~"$site",device_name=~"$device"'
 COLLECTOR_LABEL = "io_m7kni_exporter_collector_name"

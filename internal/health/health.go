@@ -65,15 +65,6 @@ func ServeListener(ctx context.Context, l net.Listener, c *config.Config) error 
 	return err
 }
 
-// Serve binds the configured loopback health listener and serves until ctx is cancelled.
-func Serve(ctx context.Context, c *config.Config) error {
-	l, err := Listen(c)
-	if err != nil {
-		return err
-	}
-	return ServeListener(ctx, l, c)
-}
-
 // Probe checks GET <baseURL>/healthz and returns nil only on HTTP 200.
 func Probe(ctx context.Context, baseURL string) error {
 	if strings.TrimRight(baseURL, "/") != baseURL || strings.Contains(baseURL, "/healthz") || !strings.HasPrefix(baseURL, "http://") {

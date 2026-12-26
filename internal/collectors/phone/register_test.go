@@ -18,6 +18,15 @@ import (
 	"github.com/rknightion/polylens2otel/internal/telemetrytest"
 )
 
+var fixtureConfigParams = []string{
+	"reg.1.address",
+	"reg.2.address",
+	"reg.1.label",
+	"device.syslog.serverName",
+	"tcpIpApp.sntp.address",
+	"softkey.1.enable",
+}
+
 func TestCollectorsEmitDegradedAndAPIDisabledFixturesPerInstance(t *testing.T) {
 	t.Parallel()
 	deskie := loadDeskFixture(t)
@@ -35,7 +44,7 @@ func TestCollectorsEmitDegradedAndAPIDisabledFixturesPerInstance(t *testing.T) {
 	if err := NewLines(targets, time.Second).Collect(context.Background(), emitter); err != nil {
 		t.Fatalf("collect phone lines: %v", err)
 	}
-	if err := NewConfig(targets, ConfigAllowlist, time.Second).Collect(context.Background(), emitter); err != nil {
+	if err := NewConfig(targets, fixtureConfigParams, time.Second).Collect(context.Background(), emitter); err != nil {
 		t.Fatalf("collect phone config: %v", err)
 	}
 
@@ -48,7 +57,7 @@ func TestCollectorsEmitDegradedAndAPIDisabledFixturesPerInstance(t *testing.T) {
 	assertMetric(t, recorder, semconv.PolyphoneNetworkPacketsName, 3624, map[string]string{string(semconv.DeviceNameKey): "deskie", string(semconv.DirectionKey): "tx"})
 	assertMetric(t, recorder, semconv.PolyphoneLinesTotalName, 1, map[string]string{string(semconv.DeviceNameKey): "deskie"})
 	assertMetric(t, recorder, semconv.PolyphoneLineRegisteredName, 0, map[string]string{string(semconv.DeviceNameKey): "deskie", string(semconv.LineKey): "1", string(semconv.LabelKey): "Edge E350", string(semconv.SIPAddressKey): "EdgeE350"})
-	for _, name := range ConfigAllowlist {
+	for _, name := range fixtureConfigParams {
 		assertMetric(t, recorder, semconv.PolyphoneConfigParamSourceName, 1, map[string]string{string(semconv.DeviceNameKey): "deskie", string(semconv.ParamKey): name, string(semconv.SourceKey): deskie.config[name].Source})
 	}
 
@@ -93,7 +102,7 @@ func TestCollectorsEmitHealthyFixturesPerInstance(t *testing.T) {
 	if err := NewLines(targets, time.Second).Collect(context.Background(), recorder.Emitter()); err != nil {
 		t.Fatalf("collect phone lines: %v", err)
 	}
-	if err := NewConfig(targets, ConfigAllowlist, time.Second).Collect(context.Background(), recorder.Emitter()); err != nil {
+	if err := NewConfig(targets, fixtureConfigParams, time.Second).Collect(context.Background(), recorder.Emitter()); err != nil {
 		t.Fatalf("collect phone config: %v", err)
 	}
 
@@ -126,7 +135,7 @@ func TestCollectorsEmitHealthyFixturesPerInstance(t *testing.T) {
 				string(semconv.SIPAddressKey): "line-" + registrationNumber + "@example.test",
 			})
 		}
-		for _, name := range ConfigAllowlist {
+		for _, name := range fixtureConfigParams {
 			assertMetric(t, recorder, semconv.PolyphoneConfigParamSourceName, 1, map[string]string{
 				string(semconv.DeviceNameKey): instance.name,
 				string(semconv.ParamKey):      name,

@@ -29,17 +29,6 @@ var apiStates = []phoneclient.State{
 	phoneclient.StateUnreachable,
 }
 
-// ConfigAllowlist is the narrow set of configuration sources that identifies
-// provisioning drift without exposing the phone's complete configuration.
-var ConfigAllowlist = []string{
-	"reg.1.address",
-	"reg.2.address",
-	"reg.1.label",
-	"device.syslog.serverName",
-	"tcpIpApp.sntp.address",
-	"softkey.1.enable",
-}
-
 // API is the read-only subset of the phone client used by these collectors.
 type API interface {
 	Probe(context.Context) (phoneclient.State, error)
