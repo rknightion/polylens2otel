@@ -29,33 +29,32 @@ const (
 
 // NewCallLogs is the frozen wave-3 collector seam.
 func NewCallLogs(targets []Target) collector.Collector {
-	stateDir := ""
-	interval := 5 * time.Minute
-	if len(targets) != 0 {
-		stateDir = targets[0].StateDir
-		if targets[0].CallLogsInterval > 0 {
-			interval = targets[0].CallLogsInterval
-		}
+	if len(targets) == 0 {
+		return newCallLogs(NewTargetSet(nil), "", 0)
 	}
-	return newCallLogs(targets, stateDir, interval)
+	return newCallLogs(NewTargetSet(targets), targets[0].StateDir, targets[0].CallLogsInterval)
 }
 
 type callLogsCollector struct {
-	targets  []Target
+	targets  *TargetSet
 	stateDir string
 	interval time.Duration
 }
 
-func newCallLogs(targets []Target, stateDir string, interval time.Duration) *callLogsCollector {
-	return &callLogsCollector{targets: append([]Target(nil), targets...), stateDir: stateDir, interval: interval}
+func newCallLogs(targets *TargetSet, stateDir string, interval time.Duration) *callLogsCollector {
+	if interval <= 0 {
+		interval = 5 * time.Minute
+	}
+	return &callLogsCollector{targets: targets, stateDir: stateDir, interval: interval}
 }
 
 func (*callLogsCollector) ID() string                { return callLogsID }
 func (c *callLogsCollector) Interval() time.Duration { return c.interval }
 
 func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
-	return collectTargets(ctx, len(c.targets), func(i int) error {
-		target := c.targets[i]
+	targets := c.targets.snapshot()
+	return collectTargets(ctx, targets, func(i int) error {
+		target := targets[i]
 		if probe(ctx, emitter, callLogsID, target) != phoneclient.StateOK {
 			return nil
 		}

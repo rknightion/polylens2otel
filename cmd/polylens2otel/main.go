@@ -25,7 +25,6 @@ import (
 	"github.com/rknightion/polylens2otel/internal/config"
 	"github.com/rknightion/polylens2otel/internal/health"
 	"github.com/rknightion/polylens2otel/internal/lensclient"
-	"github.com/rknightion/polylens2otel/internal/lensstream"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
 	"github.com/rknightion/polylens2otel/internal/phonetarget"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
@@ -165,7 +164,7 @@ func runWithPhoneFactory(ctx context.Context, args []string, stdout, stderr io.W
 			return 1
 		}
 		lensQuery = lens
-		tenantIDs, devices, err = discoverDevices(runCtx, lens, cfg.Lens.Tenants)
+		tenantIDs, devices, err = discoverDevices(runCtx, lens, cfg.Lens.Tenants, cfg.Cardinality.MaxDevices)
 		if err != nil {
 			if ctx.Err() != nil {
 				return 0
@@ -183,7 +182,10 @@ func runWithPhoneFactory(ctx context.Context, args []string, stdout, stderr io.W
 	runtimeEmitter.SetTenants(tenantIDs)
 	runtimeCfg := *cfg
 	runtimeCfg.Lens.Tenants = tenantIDs
-	phoneTargets, err := resolvePhoneTargetsWithFactory(runCtx, &runtimeCfg, lensQuery, runtimeEmitter, devices, newPhoneClient)
+	resolveTargets := func(ctx context.Context, devices []lensclient.Device) ([]phonecollector.Target, error) {
+		return resolvePhoneTargetsWithFactory(ctx, &runtimeCfg, lensQuery, runtimeEmitter, devices, newPhoneClient)
+	}
+	phoneTargets, err := resolveTargets(runCtx, devices)
 	if err != nil {
 		if ctx.Err() != nil {
 			return 0
@@ -194,9 +196,12 @@ func runWithPhoneFactory(ctx context.Context, args []string, stdout, stderr io.W
 
 	registry := collector.NewRegistry()
 	services := map[string]any{phonecollector.ServiceTargets: phoneTargets}
+	var liveTargets *phonecollector.TargetSet
 	if lens != nil {
 		services["lens"] = lens
 		services["lensclient"] = lens
+		liveTargets = phonecollector.NewTargetSet(phoneTargets)
+		services[phonecollector.ServiceTargets] = liveTargets
 	}
 	deps := collector.Deps{
 		Config: &runtimeCfg, Emitter: runtimeEmitter, Registry: registry,
@@ -216,17 +221,10 @@ func runWithPhoneFactory(ctx context.Context, args []string, stdout, stderr io.W
 	}
 
 	start("collector scheduler", func() error { return collector.NewScheduler(runtimeEmitter).Run(runCtx, registry) })
-	if lens != nil && runtimeCfg.Lens.Stream.Enabled && len(devices) > 0 {
-		ids := make([]string, 0, len(devices))
-		for _, device := range devices {
-			ids = append(ids, device.ID)
-		}
-		stream := lensstream.New(lensstream.Config{
-			URL: runtimeCfg.Lens.WebSocketURL, TokenSource: lens.AccessToken, DeviceIDs: ids,
-			AckTimeout: runtimeCfg.Lens.Stream.AckTimeout, MinBackoff: runtimeCfg.Lens.Stream.MinBackoff,
-			MaxBackoff: runtimeCfg.Lens.Stream.MaxBackoff, Emitter: runtimeEmitter,
+	if lens != nil && (runtimeCfg.Phone.Enabled || runtimeCfg.Lens.Stream.Enabled) {
+		start("Lens device discovery", func() error {
+			return refreshDevices(runCtx, &runtimeCfg, lens, runtimeEmitter, logger, devices, liveTargets, resolveTargets)
 		})
-		start("Lens device stream", func() error { return stream.Run(runCtx) })
 	}
 
 	logger.Info("polylens2otel started", "version", version.Version, "tenants", len(tenantIDs), "devices", len(devices), "collectors", len(registry.Entries()), "health_listen", healthListener.Addr().String())
@@ -263,7 +261,7 @@ func staticPhoneDevices(targets map[string]string, configuredTenants []string) (
 	return devices, tenantIDs, nil
 }
 
-func discoverDevices(ctx context.Context, lens *lensclient.Client, configured []string) ([]string, []lensclient.Device, error) {
+func discoverDevices(ctx context.Context, lens *lensclient.Client, configured []string, maxDevices int) ([]string, []lensclient.Device, error) {
 	tenantIDs := append([]string(nil), configured...)
 	if len(tenantIDs) == 0 {
 		tenants, err := lens.Tenants(ctx)
@@ -280,6 +278,9 @@ func discoverDevices(ctx context.Context, lens *lensclient.Client, configured []
 		found, err := lens.Devices(ctx, tenantID)
 		if err != nil {
 			return nil, nil, err
+		}
+		if len(devices)+len(found) > maxDevices {
+			return nil, nil, fmt.Errorf("lens device count exceeds cardinality.max_devices %d", maxDevices)
 		}
 		for i := range found {
 			found[i].TenantID = tenantID
@@ -317,16 +318,9 @@ func resolvePhoneTargetsWithFactory(ctx context.Context, cfg *config.Config, len
 	}
 	targets := make([]phonecollector.Target, 0, len(resolved))
 	for _, target := range resolved {
-		site := ""
-		if target.Device.Site != nil {
-			site = target.Device.Site.Name
-		}
 		targets = append(targets, phonecollector.Target{
-			TenantID: target.Device.TenantID,
-			Device: telemetry.Device{
-				ID: target.Device.ID, Name: target.Device.Name, MAC: target.Device.MACAddress,
-				Model: target.Device.HardwareModel, Site: site, IP: target.Address,
-			},
+			TenantID:            target.Device.TenantID,
+			Device:              phoneDevice(target.Device, target.Address),
 			API:                 target.API,
 			StateDir:            cfg.State.Dir,
 			CallLogsInterval:    cfg.Collectors.PhoneCallLogs,
@@ -334,6 +328,15 @@ func resolvePhoneTargetsWithFactory(ctx context.Context, cfg *config.Config, len
 		})
 	}
 	return targets, nil
+}
+
+func phoneDevice(device lensclient.Device, address string) telemetry.Device {
+	site := ""
+	if device.Site != nil {
+		site = device.Site.Name
+	}
+	return telemetry.Device{ID: device.ID, Name: device.Name, MAC: device.MACAddress,
+		Model: device.HardwareModel, Site: site, IP: address}
 }
 
 func ensureStateDir(path string) error {

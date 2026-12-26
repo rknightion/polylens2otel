@@ -13,24 +13,31 @@ import (
 const NetworkInfoID = "phone.network_info"
 
 type networkInfoCollector struct {
-	targets  []Target
+	targets  *TargetSet
 	interval time.Duration
 }
 
 func NewNetworkInfo(targets []Target) collector.Collector {
-	interval := 5 * time.Minute
-	if len(targets) != 0 && targets[0].NetworkInfoInterval > 0 {
-		interval = targets[0].NetworkInfoInterval
+	if len(targets) == 0 {
+		return newNetworkInfo(NewTargetSet(nil), 0)
 	}
-	return networkInfoCollector{targets: append([]Target(nil), targets...), interval: interval}
+	return newNetworkInfo(NewTargetSet(targets), targets[0].NetworkInfoInterval)
+}
+
+func newNetworkInfo(targets *TargetSet, interval time.Duration) networkInfoCollector {
+	if interval <= 0 {
+		interval = 5 * time.Minute
+	}
+	return networkInfoCollector{targets: targets, interval: interval}
 }
 
 func (networkInfoCollector) ID() string                { return NetworkInfoID }
 func (c networkInfoCollector) Interval() time.Duration { return c.interval }
 
 func (c networkInfoCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
-	return collectTargets(ctx, len(c.targets), func(i int) error {
-		target := c.targets[i]
+	targets := c.targets.snapshot()
+	return collectTargets(ctx, targets, func(i int) error {
+		target := targets[i]
 		if probe(ctx, emitter, NetworkInfoID, target) != phoneclient.StateOK {
 			return nil
 		}
