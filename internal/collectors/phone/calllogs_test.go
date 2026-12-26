@@ -314,6 +314,62 @@ func TestCallLogsRejectMissingOrInvalidPhoneTimezone(t *testing.T) {
 	}
 }
 
+type blockingCallLogAPI struct {
+	*fakeAPI
+	onCallLogs func() error
+}
+
+func (a *blockingCallLogAPI) CallLogs(ctx context.Context) (phoneclient.CallLogs, error) {
+	if a.onCallLogs != nil {
+		if err := a.onCallLogs(); err != nil {
+			return phoneclient.CallLogs{}, err
+		}
+	}
+	return a.fakeAPI.CallLogs(ctx)
+}
+
+func TestCallLogsCheckpointPersistErrorIncrementsCounter(t *testing.T) {
+	t.Parallel()
+	stateDir := t.TempDir()
+	row := json.RawMessage(`{"LineNumber":"1","StartTime":"2026-08-13T11:15:00","RemotePartyName":"redacted","Duration":"15 secs"}`)
+	api := &blockingCallLogAPI{
+		fakeAPI: callLogAPI(phoneclient.CallLogs{Placed: []json.RawMessage{row}}),
+	}
+	target := Target{
+		TenantID: "tenant-a",
+		Device:   telemetry.Device{ID: "deskie-id", Name: "deskie"},
+		API:      api,
+		StateDir: stateDir,
+	}
+	collector := newCallLogs(NewTargetSet([]Target{target}), stateDir, 5*time.Minute)
+	watermarkPath := collector.watermarkPath(target)
+	api.onCallLogs = func() error {
+		// Create a non-empty directory at watermarkPath after loadWatermark succeeds so
+		// atomic rename in saveWatermark fails reliably even when tests run as root.
+		return os.MkdirAll(filepath.Join(watermarkPath, "blocker"), 0o750)
+	}
+	recorder := telemetrytest.New()
+
+	err := collector.Collect(context.Background(), recorder.Emitter())
+	if err == nil || !strings.Contains(err.Error(), "persist phone deskie-id call-log watermark") {
+		t.Fatalf("Collect() error = %v; want watermark persist error", err)
+	}
+
+	wantAttrs := map[string]string{
+		string(semconv.TenantIDKey):                     "tenant-a",
+		string(semconv.IoM7kniExporterCollectorNameKey): callLogsID,
+	}
+	var persistErrors []telemetrytest.Metric
+	for _, m := range recorder.Metrics() {
+		if m.Name == semconv.CheckpointPersistErrorsName {
+			persistErrors = append(persistErrors, m)
+		}
+	}
+	if len(persistErrors) != 1 || persistErrors[0].Value != 1 || !maps.Equal(persistErrors[0].Attrs, wantAttrs) {
+		t.Fatalf("checkpoint persist errors = %#v; want one count=1 metric with attrs %v", persistErrors, wantAttrs)
+	}
+}
+
 func callLogAPI(logs phoneclient.CallLogs) *fakeAPI {
 	return &fakeAPI{
 		state:    phoneclient.StateOK,
