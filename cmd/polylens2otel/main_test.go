@@ -104,6 +104,54 @@ func TestCheckConfigRejectsOtherExitModes(t *testing.T) {
 	}
 }
 
+func TestExampleConfigPreflight(t *testing.T) {
+	t.Setenv("PL2O_OTLP__ENDPOINT", "http://collector.example:4318")
+	t.Setenv("PL2O_PHONE__AUTH__PASSWORD", t.Name())
+	path := filepath.Join("..", "..", "config.example.yaml")
+	for _, tc := range []struct{ name, id, secret string }{
+		{name: "phone-only"},
+		{name: "Lens", id: "test", secret: t.Name()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("PL2O_LENS__CLIENT_ID", tc.id)
+			t.Setenv("PL2O_LENS__CLIENT_SECRET", tc.secret)
+			var stdout, stderr bytes.Buffer
+			if code := run(t.Context(), []string{"-config", path, "-check-config"}, &stdout, &stderr); code != 0 {
+				t.Errorf("example config preflight exit = %d, want 0: %s", code, &stderr)
+			}
+			cfg, err := config.Load(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(cfg.Phone.Targets) != 0 {
+				t.Errorf("example config has %d active phone targets, want 0", len(cfg.Phone.Targets))
+			}
+		})
+	}
+}
+
+func TestCheckConfigNamesEnvForMissingSettings(t *testing.T) {
+	t.Setenv("PL2O_PHONE__ENABLED", "true")
+	t.Setenv("PL2O_PHONE__AUTH__PASSWORD", "")
+	t.Setenv("PL2O_OTLP__ENDPOINT", "")
+	t.Setenv("PL2O_LENS__CLIENT_ID", "do-not-print")
+	t.Setenv("PL2O_LENS__CLIENT_SECRET", "")
+	t.Setenv("PL2O_OTLP__GRAFANA_CLOUD__INSTANCE_ID", "do-not-print")
+	t.Setenv("PL2O_OTLP__GRAFANA_CLOUD__TOKEN", "")
+	var stdout, stderr bytes.Buffer
+	if code := run(t.Context(), []string{"-check-config"}, &stdout, &stderr); code != 1 {
+		t.Fatalf("preflight exit = %d, want 1: %s", code, &stderr)
+	}
+	for _, name := range []string{"PL2O_PHONE__AUTH__PASSWORD", "PL2O_OTLP__ENDPOINT", "PL2O_LENS__CLIENT_SECRET", "PL2O_OTLP__GRAFANA_CLOUD__TOKEN"} {
+		if !strings.Contains(stderr.String(), name) {
+			t.Errorf("missing setting error does not name %s: %s", name, &stderr)
+		}
+	}
+	if strings.Contains(stderr.String(), "do-not-print") {
+		t.Error("missing setting error contains a configured value")
+	}
+}
+
 func TestHealthcheckFlagExitsZeroWhenHealthyAndNonZeroWhenUnreachable(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/healthz" {
