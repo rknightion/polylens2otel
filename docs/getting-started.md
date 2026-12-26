@@ -7,7 +7,7 @@ reader: operator
 
 ## Requirements
 
-- Go 1.27.4 or a container runtime
+- Go 1.27.5 or a container runtime
 - Poly Lens OAuth client credentials
 - A Poly Edge phone account with read access to the management API
 - An OTLP endpoint that accepts metrics, logs and traces
@@ -26,12 +26,13 @@ export PL2O_LENS__CLIENT_ID='<client-id>'
 export PL2O_LENS__CLIENT_SECRET='<client-secret>'
 export PL2O_PHONE__AUTH__PASSWORD='<phone-password>'
 export PL2O_OTLP__ENDPOINT='https://otlp.example.com/otlp'
-# Grafana Cloud only. Omit both for a plain OTLP collector, e.g.
-# PL2O_OTLP__ENDPOINT=http://collector.example:4318, which is sent no Authorization header.
+# Grafana Cloud only. Omit both for another OTLP collector.
 export PL2O_OTLP__GRAFANA_CLOUD__INSTANCE_ID='<instance-id>'
 export PL2O_OTLP__GRAFANA_CLOUD__TOKEN='<token>'
 bin/polylens2otel -config config.yaml
 ```
+
+For other receivers, see [OTLP authentication and TLS](configuration.md#otlp-authentication-and-tls).
 
 Keep the state directory writable by the process. Startup fails if it cannot persist checkpoints. The loopback `/healthz` endpoint defaults to `127.0.0.1:9464`; the container `HEALTHCHECK` and `-healthcheck` flag probe it locally. Because the image's default `HEALTHCHECK` runs `-healthcheck` without `-config`, changing `health.listen` in a mounted YAML file requires setting `PL2O_HEALTH__LISTEN` or overriding the container `healthcheck` to pass `-config <path>` (as `deploy/docker-compose.yaml` does).
 
@@ -49,6 +50,8 @@ docker compose -f deploy/docker-compose.yaml up -d
 ## Helm
 
 Create a Kubernetes Secret containing the required `PL2O_` keys, then reference its name through `existingSecret`. Do not put credential values in `--set` arguments.
+
+For OTLP receiver credentials and TLS files, see [OTLP authentication and TLS](configuration.md#otlp-authentication-and-tls).
 
 ```sh
 helm lint charts/polylens2otel
