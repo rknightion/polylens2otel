@@ -55,17 +55,6 @@ type Client struct {
 	http     *http.Client
 }
 
-type DeviceInfo struct {
-	ModelNumber           string `json:"ModelNumber"`
-	FirmwareRelease       string `json:"FirmwareRelease"`
-	DeviceType            string `json:"DeviceType"`
-	DeviceVendor          string `json:"DeviceVendor"`
-	UpTimeSinceLastReboot string `json:"UpTimeSinceLastReboot"`
-	IPV4Address           string `json:"IPV4Address"`
-	IPV6Address           string `json:"IPV6Address"`
-	MACAddress            string `json:"MACAddress"`
-}
-
 type Line struct {
 	LineNumber         string `json:"LineNumber"`
 	RegistrationStatus string `json:"RegistrationStatus"`
@@ -195,11 +184,6 @@ func (c *Client) Probe(ctx context.Context) (State, error) {
 	default:
 		return StateUnreachable, fmt.Errorf("phone probe: unexpected HTTP status %d", response.StatusCode)
 	}
-}
-
-func (c *Client) DeviceInfo(ctx context.Context) (DeviceInfo, error) {
-	var result DeviceInfo
-	return result, c.read(ctx, "device/info", &result)
 }
 
 func (c *Client) LineInfo(ctx context.Context) ([]Line, error) {

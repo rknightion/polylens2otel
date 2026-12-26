@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -29,11 +30,16 @@ func TestDeskieFixtureReadsUseDigestAndDecode(t *testing.T) {
 		"/api/v1/mgmt/callLogs":      "deskie_call_logs.json",
 		"/api/v1/mgmt/config/get":    "deskie_config_get.json",
 	}
+	var mu sync.Mutex
+	authenticated := make(map[string]int, len(fixtures))
 	server, requests := digestServer(t, testMAC, func(w http.ResponseWriter, r *http.Request) {
 		name, ok := fixtures[r.URL.Path]
 		if !ok {
 			t.Fatalf("unexpected path %s", r.URL.Path)
 		}
+		mu.Lock()
+		authenticated[r.URL.Path]++
+		mu.Unlock()
 		if r.URL.Path == "/api/v1/mgmt/config/get" {
 			if r.Method != http.MethodPost {
 				t.Fatalf("config/get method = %s, want POST", r.Method)
@@ -59,10 +65,6 @@ func TestDeskieFixtureReadsUseDigestAndDecode(t *testing.T) {
 	if state, err := client.Probe(ctx); err != nil || state != StateOK {
 		t.Fatalf("Probe() = %q, %v; want ok, nil", state, err)
 	}
-	info, err := client.DeviceInfo(ctx)
-	if err != nil || info.ModelNumber != "Edge E350" || info.MACAddress != "482567139733" {
-		t.Fatalf("DeviceInfo() = %#v, %v", info, err)
-	}
 	lines, err := client.LineInfo(ctx)
 	if err != nil || len(lines) != 1 || lines[0].SIPAddress != "EdgeE350" || lines[0].RegistrationStatus != "unregistered" {
 		t.Fatalf("LineInfo() = %#v, %v", lines, err)
@@ -81,8 +83,14 @@ func TestDeskieFixtureReadsUseDigestAndDecode(t *testing.T) {
 	if err != nil || params["softkey.1.enable"].Value != "0" || len(invalid) != 0 {
 		t.Fatalf("ConfigGet() = %#v, %#v, %v", params, invalid, err)
 	}
-	if got := *requests; got < 14 { // one challenge and one authenticated request per call
-		t.Fatalf("requests = %d, expected digest challenge flow", got)
+	server.Close() // Wait for handlers before reading their request counts.
+	if got, minimum := *requests, 2*len(fixtures); got < minimum {
+		t.Fatalf("requests = %d, want at least %d (digest challenges and authenticated requests)", got, minimum)
+	}
+	for path := range fixtures {
+		if got := authenticated[path]; got != 1 {
+			t.Errorf("authenticated requests to %s = %d, want 1", path, got)
+		}
 	}
 }
 
