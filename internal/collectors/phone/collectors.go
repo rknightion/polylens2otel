@@ -60,6 +60,10 @@ type Target struct {
 	NetworkInfoInterval time.Duration
 }
 
+type targetKey struct{ tenant, device string }
+
+func (target Target) key() targetKey { return targetKey{target.TenantID, target.Device.ID} }
+
 func targetEmitter(emitter telemetry.Emitter, target Target) telemetry.Emitter {
 	return target.tenantEmitter(emitter).WithDevice(target.Device)
 }
@@ -111,36 +115,44 @@ func collectTargets(ctx context.Context, count int, collect func(int) error) err
 	return errors.Join(failures...)
 }
 
-type statusTarget struct {
-	Target
-	rxPackets, txPackets uint64
-}
+type packetCounts struct{ rx, tx uint64 }
 
 type statusCollector struct {
-	targets  []statusTarget
+	targets  *TargetSet
 	interval time.Duration
+	// The scheduler runs only one status collection at a time. An address
+	// change must not reset a handset's packet counters.
+	packets map[targetKey]*packetCounts
 }
 
 func NewStatus(targets []Target, interval time.Duration) collector.Collector {
-	c := &statusCollector{targets: make([]statusTarget, len(targets)), interval: interval}
-	for i, target := range targets {
-		c.targets[i].Target = target
-	}
-	return c
+	return &statusCollector{targets: NewTargetSet(targets), interval: interval}
 }
 func (*statusCollector) ID() string                { return StatusID }
 func (c *statusCollector) Interval() time.Duration { return c.interval }
 func (c *statusCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
-	return collectTargets(ctx, len(c.targets), func(i int) error {
-		target := &c.targets[i]
-		state := probe(ctx, emitter, StatusID, target.Target)
+	targets := c.targets.snapshot()
+	packets := make(map[targetKey]*packetCounts, len(targets))
+	for _, target := range targets {
+		key := target.key()
+		if packets[key] == nil {
+			packets[key] = c.packets[key]
+			if packets[key] == nil {
+				packets[key] = new(packetCounts)
+			}
+		}
+	}
+	c.packets = packets
+	return collectTargets(ctx, len(targets), func(i int) error {
+		target := targets[i]
+		state := probe(ctx, emitter, StatusID, target)
 		if ctx.Err() != nil {
 			return nil
 		}
 		if !validState(state) {
 			state = phoneclient.StateUnreachable
 		}
-		deviceEmitter := targetEmitter(emitter, target.Target)
+		deviceEmitter := targetEmitter(emitter, target)
 		for _, candidate := range apiStates {
 			value := 0.0
 			if candidate == state {
@@ -172,31 +184,33 @@ func (c *statusCollector) Collect(ctx context.Context, emitter telemetry.Emitter
 		if err := emitGauge(ctx, deviceEmitter, semconv.PolyphoneUptimeSecondsName, uptime); err != nil {
 			return err
 		}
-		if err := deviceEmitter.Counter(ctx, semconv.PolyphoneNetworkPacketsName, packetDelta(target.rxPackets, rx), telemetry.Attr{Key: string(semconv.DirectionKey), Value: "rx"}); err != nil {
+		counts := packets[target.key()]
+		if err := deviceEmitter.Counter(ctx, semconv.PolyphoneNetworkPacketsName, packetDelta(counts.rx, rx), telemetry.Attr{Key: string(semconv.DirectionKey), Value: "rx"}); err != nil {
 			return err
 		}
-		target.rxPackets = rx
-		if err := deviceEmitter.Counter(ctx, semconv.PolyphoneNetworkPacketsName, packetDelta(target.txPackets, tx), telemetry.Attr{Key: string(semconv.DirectionKey), Value: "tx"}); err != nil {
+		counts.rx = rx
+		if err := deviceEmitter.Counter(ctx, semconv.PolyphoneNetworkPacketsName, packetDelta(counts.tx, tx), telemetry.Attr{Key: string(semconv.DirectionKey), Value: "tx"}); err != nil {
 			return err
 		}
-		target.txPackets = tx
+		counts.tx = tx
 		return nil
 	})
 }
 
 type linesCollector struct {
-	targets  []Target
+	targets  *TargetSet
 	interval time.Duration
 }
 
 func NewLines(targets []Target, interval time.Duration) collector.Collector {
-	return linesCollector{targets: append([]Target(nil), targets...), interval: interval}
+	return linesCollector{targets: NewTargetSet(targets), interval: interval}
 }
 func (linesCollector) ID() string                { return LinesID }
 func (c linesCollector) Interval() time.Duration { return c.interval }
 func (c linesCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
-	return collectTargets(ctx, len(c.targets), func(i int) error {
-		target := c.targets[i]
+	targets := c.targets.snapshot()
+	return collectTargets(ctx, len(targets), func(i int) error {
+		target := targets[i]
 		if probe(ctx, emitter, LinesID, target) != phoneclient.StateOK {
 			return nil
 		}
@@ -247,19 +261,25 @@ func uniqueLines(lines []phoneclient.Line) []phoneclient.Line {
 }
 
 type configCollector struct {
-	targets  []Target
+	targets  *TargetSet
 	params   []string
 	interval time.Duration
 }
 
 func NewConfig(targets []Target, params []string, interval time.Duration) collector.Collector {
-	return configCollector{targets: append([]Target(nil), targets...), params: append([]string(nil), params...), interval: interval}
+	return newConfig(NewTargetSet(targets), params, interval)
 }
+
+func newConfig(targets *TargetSet, params []string, interval time.Duration) configCollector {
+	return configCollector{targets: targets, params: append([]string(nil), params...), interval: interval}
+}
+
 func (configCollector) ID() string                { return ConfigID }
 func (c configCollector) Interval() time.Duration { return c.interval }
 func (c configCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
-	return collectTargets(ctx, len(c.targets), func(i int) error {
-		target := c.targets[i]
+	targets := c.targets.snapshot()
+	return collectTargets(ctx, len(targets), func(i int) error {
+		target := targets[i]
 		if probe(ctx, emitter, ConfigID, target) != phoneclient.StateOK {
 			return nil
 		}

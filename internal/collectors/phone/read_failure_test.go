@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rknightion/polylens2otel/internal/collector"
 	"github.com/rknightion/polylens2otel/internal/config"
@@ -102,6 +103,43 @@ func TestPhoneReadIsolation(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestPhoneRefreshPreservesCollectorState(t *testing.T) {
+	t.Parallel()
+	a, b := pollingPhone(), pollingPhone()
+	b.networkStats.RxPackets = "12"
+	b.callLogs.Placed = append(b.callLogs.Placed, json.RawMessage(`{"StartTime":"2025-01-01T13:00:00"}`))
+	target := Target{TenantID: "tenant", Device: telemetry.Device{ID: "handset", IP: "old.example"}, API: a}
+	targets := NewTargetSet([]Target{target})
+	cfg := &config.Config{
+		Phone:      config.PhoneConfig{Enabled: true},
+		Collectors: config.CollectorConfig{PhoneStatus: time.Second, PhoneCallLogs: time.Second},
+	}
+	cfg.State.Dir = t.TempDir()
+	registry := collector.NewRegistry()
+	Register(collector.Deps{Config: cfg, Registry: registry, Services: map[string]any{ServiceTargets: targets}})
+	poll := func() *telemetrytest.Recorder {
+		t.Helper()
+		r := telemetrytest.New()
+		for _, c := range registry.Entries() {
+			if c.ID() == StatusID || c.ID() == callLogsID {
+				if err := c.Collect(t.Context(), r.Emitter()); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		return r
+	}
+	attrs := map[string]string{string(semconv.DeviceIDKey): "handset", string(semconv.DirectionKey): "rx"}
+	assertMetric(t, poll(), semconv.PolyphoneNetworkPacketsName, 7, attrs)
+	target.API, target.Device.IP = b, "new.example"
+	targets.Replace([]Target{target})
+	r := poll()
+	assertMetric(t, r, semconv.PolyphoneNetworkPacketsName, 5, attrs)
+	if logs := r.Logs(); len(logs) != 1 || logs[0].Attrs[string(semconv.StartedAtKey)] != "2025-01-01T13:00:00" {
+		t.Fatalf("address change should emit only new call records: %v", logs)
 	}
 }
 

@@ -182,7 +182,7 @@ func TestCallLogsMigrateLegacyUTCCheckpointToPhoneTimezone(t *testing.T) {
 		API:      callLogAPI(phoneclient.CallLogs{Placed: []json.RawMessage{row}}),
 		StateDir: stateDir,
 	}
-	collector := newCallLogs([]Target{target}, stateDir, 5*time.Minute)
+	collector := newCallLogs(NewTargetSet([]Target{target}), stateDir, 5*time.Minute)
 	path := collector.watermarkPath(target)
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		t.Fatalf("create checkpoint directory: %v", err)
