@@ -5,6 +5,10 @@ reader: operator
 
 # Troubleshooting
 
+## Collector run failed
+
+A failed collector run writes `collector run failed` to standard error at warning level, with `collector` and `error` fields, unless the warning is suppressed. Check the error for the affected collector's cause. The warning follows `log.level` and `log.format`; for example, `log.level: error` suppresses it. The scheduler still records the failure in its [self-observability metrics](signals.md#self-observability).
+
 ## `api_disabled`
 
 TLS succeeded and the certificate matched, but an unauthenticated management request returned 404. Check `apps.restapi.enabled` in the phone configuration. This is not a routing failure.

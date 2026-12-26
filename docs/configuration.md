@@ -16,6 +16,8 @@ Credentials are environment-only. The loader rejects a YAML file containing any 
 
 The generated [environment reference](env-vars.md) describes the `PL2O_` keys.
 
+Before upgrading, replace a `state.dir` containing only whitespace with a non-blank writable path. Otherwise, the exporter rejects the configuration at startup.
+
 ## OTLP authentication and TLS
 
 For backends other than Grafana Cloud, leave `otlp.grafana_cloud` unset and pass these OpenTelemetry SDK variables to the exporter process. Keep header values out of YAML and use a TLS endpoint when they carry credentials.
@@ -65,6 +67,8 @@ phone:
   targets:
     '<device-id>': phone-a.example.net
 ```
+
+The example configuration has an empty `phone.targets` map. Without Lens credentials, add static targets to collect phone data.
 
 The exporter does not scan. It contacts only the Lens-provided address or the operator's override. Before any password is sent, the phone certificate CN must match the Lens MAC address.
 

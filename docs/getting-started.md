@@ -37,7 +37,7 @@ Check the file and environment settings before starting the exporter:
 bin/polylens2otel -config config.yaml -check-config
 ```
 
-The check includes the log settings. It exits 0 if the configuration is valid or 1 with a diagnostic on standard error if it is not. It does not write state or use the network, so it cannot check credentials, connectivity or whether the state directory is writable.
+The check includes the log settings. It exits 0 when its checks pass or 1 with a diagnostic on standard error when they fail. Missing required settings name the corresponding environment variables. It does not start the runtime, write state or use the network, so it cannot check credentials, connectivity, client-specific settings or whether the state directory is writable. Do not combine `-check-config` with `-version` or `-healthcheck`; doing so exits 2.
 
 Start the exporter with the same file and environment:
 
