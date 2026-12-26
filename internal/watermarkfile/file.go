@@ -1,4 +1,4 @@
-// Package watermarkfile handles file replacement for collector checkpoints.
+// Package watermarkfile tracks collector checkpoints and replaces their files atomically.
 package watermarkfile
 
 import (

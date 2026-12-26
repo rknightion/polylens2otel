@@ -15,10 +15,10 @@ import (
 	_ "time/tzdata"
 
 	"github.com/rknightion/polylens2otel/internal/collector"
-	"github.com/rknightion/polylens2otel/internal/collectors/watermarkfile"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
 	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
+	"github.com/rknightion/polylens2otel/internal/watermarkfile"
 )
 
 const (
@@ -70,7 +70,7 @@ func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitt
 		if err != nil {
 			return fmt.Errorf("load phone %s call-log watermark: %w", target.Device.ID, err)
 		}
-		savedStartTime := checkpoint.StartTime
+		saved := checkpoint.State
 		seen := make(map[string]struct{}, len(checkpoint.Keys))
 		for _, key := range checkpoint.Keys {
 			seen[key] = struct{}{}
@@ -89,8 +89,8 @@ func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitt
 			if !ok {
 				continue
 			}
-			key := callLogKey(target.Device.ID, row.StartTime)
-			if !callLogIsNew(key, start, savedStartTime, seen) {
+			key := watermarkfile.DedupeKey(target.Device.ID, row.StartTime)
+			if !saved.IsNew(key, start, seen) {
 				continue
 			}
 			attrs := []telemetry.Attr{
@@ -105,7 +105,7 @@ func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitt
 				return fmt.Errorf("emit phone %s call record: %w", target.Device.ID, err)
 			}
 			callsByDirection[entry.direction]++
-			callLogAdvance(&checkpoint, key, start)
+			checkpoint.Advance(key, start)
 			seen[key] = struct{}{}
 		}
 		for _, direction := range []string{"placed", "received", "missed"} {
@@ -198,37 +198,8 @@ func durationSeconds(raw string) string {
 }
 
 type callLogWatermark struct {
-	Version   int      `json:"version"`
-	StartTime string   `json:"start_time"`
-	Keys      []string `json:"keys"`
-}
-
-func callLogKey(deviceID, startTime string) string { return deviceID + "\x00" + startTime }
-
-func callLogIsNew(key string, start time.Time, savedStartTime string, seen map[string]struct{}) bool {
-	if _, ok := seen[key]; ok {
-		return false
-	}
-	if savedStartTime == "" {
-		return true
-	}
-	checkpoint, err := time.Parse(time.RFC3339Nano, savedStartTime)
-	return err != nil || !start.Before(checkpoint)
-}
-
-func callLogAdvance(watermark *callLogWatermark, key string, start time.Time) {
-	if watermark.StartTime == "" {
-		watermark.StartTime, watermark.Keys = start.Format(time.RFC3339Nano), []string{key}
-		return
-	}
-	checkpoint, err := time.Parse(time.RFC3339Nano, watermark.StartTime)
-	if err != nil || start.After(checkpoint) {
-		watermark.StartTime, watermark.Keys = start.Format(time.RFC3339Nano), []string{key}
-		return
-	}
-	if start.Equal(checkpoint) {
-		watermark.Keys = append(watermark.Keys, key)
-	}
+	Version int `json:"version"`
+	watermarkfile.State
 }
 
 func (c *callLogsCollector) watermarkPath(target Target) string {

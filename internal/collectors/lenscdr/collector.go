@@ -13,9 +13,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/rknightion/polylens2otel/internal/collectors/watermarkfile"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
 	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
+	"github.com/rknightion/polylens2otel/internal/watermarkfile"
 )
 
 const collectorID = "lens.cdr"
@@ -57,11 +57,6 @@ type cdr struct {
 	AnsweredSoftphone *bool   `json:"answeredInSoftphone"`
 	SoftphoneVersion  *string `json:"softphoneVersion"`
 	CallRate          *string `json:"callRate"`
-}
-
-type watermark struct {
-	StartTime string   `json:"start_time"`
-	Keys      []string `json:"keys"`
 }
 
 // New creates a CDR collector for one tenant.
@@ -113,8 +108,8 @@ func (c *Collector) Collect(ctx context.Context, emitter telemetry.Emitter) erro
 			if !ok {
 				continue
 			}
-			key := dedupeKey(edge.Node.DeviceID, edge.Node.StartTime)
-			if !isNew(key, start, checkpoint, seen) {
+			key := watermarkfile.DedupeKey(edge.Node.DeviceID, edge.Node.StartTime)
+			if !checkpoint.IsNew(key, start, seen) {
 				continue
 			}
 			body, err := json.Marshal(edge.Node)
@@ -134,7 +129,7 @@ func (c *Collector) Collect(ctx context.Context, emitter telemetry.Emitter) erro
 				return fmt.Errorf("emit CDR log: %w", err)
 			}
 			_ = tenantEmitter.Counter(ctx, semconv.IngestEmittedPointsName, 1, telemetry.Attr{Key: string(semconv.IoM7kniExporterCollectorNameKey), Value: collectorID})
-			advanceWatermark(&wm, key, start)
+			wm.Advance(key, start)
 			seen[key] = struct{}{}
 		}
 		page := response.MeetingRecordLists.PageInfo
@@ -169,40 +164,6 @@ func eventTimes(row cdr) (time.Time, time.Time, bool) {
 	return start, end, true
 }
 
-func dedupeKey(deviceID, startTime string) string { return deviceID + "\x00" + startTime }
-
-func isNew(key string, start time.Time, wm watermark, seen map[string]struct{}) bool {
-	if _, duplicate := seen[key]; duplicate {
-		return false
-	}
-	if wm.StartTime == "" {
-		return true
-	}
-	checkpoint, err := time.Parse(time.RFC3339Nano, wm.StartTime)
-	if err != nil || start.After(checkpoint) {
-		return true
-	}
-	if start.Before(checkpoint) {
-		return false
-	}
-	return true
-}
-
-func advanceWatermark(wm *watermark, key string, start time.Time) {
-	if wm.StartTime == "" {
-		wm.StartTime, wm.Keys = start.Format(time.RFC3339Nano), []string{key}
-		return
-	}
-	checkpoint, err := time.Parse(time.RFC3339Nano, wm.StartTime)
-	if err != nil || start.After(checkpoint) {
-		wm.StartTime, wm.Keys = start.Format(time.RFC3339Nano), []string{key}
-		return
-	}
-	if start.Equal(checkpoint) {
-		wm.Keys = append(wm.Keys, key)
-	}
-}
-
 func nonEmpty(attrs []telemetry.Attr) []telemetry.Attr {
 	out := attrs[:0]
 	for _, attr := range attrs {
@@ -218,22 +179,22 @@ func (c *Collector) watermarkPath() string {
 	return filepath.Join(c.stateDir, collectorID, hex.EncodeToString(sum[:])+".json")
 }
 
-func (c *Collector) loadWatermark() (watermark, error) {
+func (c *Collector) loadWatermark() (watermarkfile.State, error) {
 	b, err := os.ReadFile(c.watermarkPath())
 	if errors.Is(err, os.ErrNotExist) {
-		return watermark{}, nil
+		return watermarkfile.State{}, nil
 	}
 	if err != nil {
-		return watermark{}, err
+		return watermarkfile.State{}, err
 	}
-	var wm watermark
+	var wm watermarkfile.State
 	if err := json.Unmarshal(b, &wm); err != nil {
-		return watermark{}, err
+		return watermarkfile.State{}, err
 	}
 	return wm, nil
 }
 
-func (c *Collector) saveWatermark(wm watermark) error {
+func (c *Collector) saveWatermark(wm watermarkfile.State) error {
 	b, err := json.Marshal(wm)
 	if err != nil {
 		return err
