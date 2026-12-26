@@ -43,11 +43,13 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
-# The chart never renders credentials. Create this Secret separately with the
-# required PL2O_* keys (for example PL2O_LENS__CLIENT_SECRET and
-# PL2O_OTLP__GRAFANA_CLOUD__TOKEN); its keys are injected via envFrom.
+# Create this Secret separately with credentials such as PL2O_LENS__CLIENT_SECRET,
+# PL2O_OTLP__GRAFANA_CLOUD__TOKEN or OTEL_EXPORTER_OTLP_HEADERS. Its keys are
+# injected via envFrom, without putting credential values in the chart.
 existingSecret: ""
+# Use OTEL_EXPORTER_OTLP_* certificate and key variables here with in-container paths.
 extraEnv: []
+# Mount OTLP TLS files read-only using these two settings.
 extraVolumes: []
 extraVolumeMounts: []
 

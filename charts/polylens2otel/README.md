@@ -37,6 +37,13 @@ helm install polylens oci://ghcr.io/rknightion/charts/polylens2otel \
   --set existingSecret=polylens2otel-credentials
 ```
 
+For non-Grafana OTLP receivers, put `OTEL_EXPORTER_OTLP_HEADERS` or its
+signal-specific forms in `existingSecret`, not in Helm values. Set OTLP
+certificate file paths in `extraEnv` and mount the files read-only through
+`extraVolumes` and `extraVolumeMounts`. See the
+[OTLP configuration guide](https://github.com/rknightion/polylens2otel/blob/main/docs/configuration.md#otlp-authentication-and-tls)
+for supported variables and precedence.
+
 The chart mounts non-secret configuration at
 `/etc/polylens2otel/config.yaml` and persists file-backed state under
 `/var/lib/polylens2otel`. The readiness and liveness probes invoke the

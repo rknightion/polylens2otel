@@ -2,10 +2,15 @@ package telemetry
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -38,11 +43,11 @@ type Providers struct {
 }
 
 func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
-	h := map[string]string{}
+	var h map[string]string
 	if o.InstanceID != "" && o.Token != "" {
-		h["Authorization"] = "Basic " + base64.StdEncoding.EncodeToString([]byte(o.InstanceID+":"+o.Token))
+		h = map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte(o.InstanceID+":"+o.Token))}
 	}
-	// Grafana Cloud credentials are optional: with none, no Authorization header is sent.
+	// Without Grafana credentials, the SDK reads headers from its environment.
 	base := strings.TrimRight(o.Endpoint, "/")
 	var mx sdkmetric.Exporter
 	var lx sdklog.Exporter
@@ -50,22 +55,35 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 	var err error
 	switch o.Protocol {
 	case "", "http":
-		mo := []otlpmetrichttp.Option{otlpmetrichttp.WithEndpointURL(base + "/v1/metrics"), otlpmetrichttp.WithHeaders(h)}
-		lo := []otlploghttp.Option{otlploghttp.WithEndpointURL(base + "/v1/logs"), otlploghttp.WithHeaders(h)}
-		to := []otlptracehttp.Option{otlptracehttp.WithEndpointURL(base + "/v1/traces"), otlptracehttp.WithHeaders(h)}
+		mo := []otlpmetrichttp.Option{otlpmetrichttp.WithEndpointURL(base + "/v1/metrics")}
+		lo := []otlploghttp.Option{otlploghttp.WithEndpointURL(base + "/v1/logs")}
+		to := []otlptracehttp.Option{otlptracehttp.WithEndpointURL(base + "/v1/traces")}
 		if o.Insecure {
 			mo = append(mo, otlpmetrichttp.WithInsecure())
 			lo = append(lo, otlploghttp.WithInsecure())
 			to = append(to, otlptracehttp.WithInsecure())
 		}
-		// With credentials configured, export to the configured endpoint only.
-		// The exporters take their redirect policy from a whole client, so one is
-		// supplied only here; 10s is their default timeout.
-		if len(h) > 0 {
-			client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-			mo = append(mo, otlpmetrichttp.WithHTTPClient(client))
-			lo = append(lo, otlploghttp.WithHTTPClient(client))
-			to = append(to, otlptracehttp.WithHTTPClient(client))
+		if h != nil {
+			client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: refuseRedirect}
+			mo = append(mo, otlpmetrichttp.WithHeaders(h), otlpmetrichttp.WithHTTPClient(client))
+			lo = append(lo, otlploghttp.WithHeaders(h), otlploghttp.WithHTTPClient(client))
+			to = append(to, otlptracehttp.WithHeaders(h), otlptracehttp.WithHTTPClient(client))
+		} else {
+			if client, err := otlpEnvHTTPClient("METRICS"); err != nil {
+				return nil, err
+			} else if client != nil {
+				mo = append(mo, otlpmetrichttp.WithHTTPClient(client))
+			}
+			if client, err := otlpEnvHTTPClient("LOGS"); err != nil {
+				return nil, err
+			} else if client != nil {
+				lo = append(lo, otlploghttp.WithHTTPClient(client))
+			}
+			if client, err := otlpEnvHTTPClient("TRACES"); err != nil {
+				return nil, err
+			} else if client != nil {
+				to = append(to, otlptracehttp.WithHTTPClient(client))
+			}
 		}
 		if mx, err = otlpmetrichttp.New(ctx, mo...); err != nil {
 			return nil, err
@@ -83,13 +101,17 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 		}
 		// With credentials configured, plaintext must be asked for by name
 		// and not only implied by the URL scheme.
-		if len(h) > 0 && grpcInsecure && !o.Insecure {
+		if h != nil && grpcInsecure && !o.Insecure {
 			return nil, errors.New("an http:// OTLP gRPC endpoint with Grafana Cloud credentials requires otlp.insecure=true; use https:// for TLS")
 		}
-		base = grpcBase
-		mo := []otlpmetricgrpc.Option{otlpmetricgrpc.WithEndpoint(base), otlpmetricgrpc.WithHeaders(h)}
-		lo := []otlploggrpc.Option{otlploggrpc.WithEndpoint(base), otlploggrpc.WithHeaders(h)}
-		to := []otlptracegrpc.Option{otlptracegrpc.WithEndpoint(base), otlptracegrpc.WithHeaders(h)}
+		mo := []otlpmetricgrpc.Option{otlpmetricgrpc.WithEndpoint(grpcBase)}
+		lo := []otlploggrpc.Option{otlploggrpc.WithEndpoint(grpcBase)}
+		to := []otlptracegrpc.Option{otlptracegrpc.WithEndpoint(grpcBase)}
+		if h != nil {
+			mo = append(mo, otlpmetricgrpc.WithHeaders(h))
+			lo = append(lo, otlploggrpc.WithHeaders(h))
+			to = append(to, otlptracegrpc.WithHeaders(h))
+		}
 		if grpcInsecure {
 			mo = append(mo, otlpmetricgrpc.WithInsecure())
 			lo = append(lo, otlploggrpc.WithInsecure())
@@ -120,6 +142,59 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 	otel.SetMeterProvider(mp)
 	otel.SetTracerProvider(tp)
 	return &Providers{Emitter: NewEmitter(mp.Meter(o.ServiceName), lp.Logger(o.ServiceName), tp.Tracer(o.ServiceName)), metrics: mp, logs: lp, traces: tp}, nil
+}
+
+func refuseRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
+// The SDK only accepts a whole HTTP client, not a redirect policy. Supply a
+// client when env headers can carry credentials and keep the SDK's TLS and
+// timeout settings for that signal. Otherwise leave the SDK client alone.
+func otlpEnvHTTPClient(signal string) (*http.Client, error) {
+	const general = "OTEL_EXPORTER_OTLP_"
+	specific := general + signal + "_"
+	env := func(prefix, setting string) string { return strings.TrimSpace(os.Getenv(prefix + setting)) }
+	if env(specific, "HEADERS") == "" && env(general, "HEADERS") == "" {
+		return nil, nil
+	}
+
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: refuseRedirect}
+	for _, prefix := range []string{specific, general} {
+		if ms, err := strconv.Atoi(env(prefix, "TIMEOUT")); err == nil {
+			client.Timeout = time.Duration(ms) * time.Millisecond
+			break
+		}
+	}
+	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
+	for _, prefix := range []string{specific, general} {
+		if ca := env(prefix, "CERTIFICATE"); ca != "" {
+			pem, err := os.ReadFile(ca)
+			if err != nil {
+				return nil, fmt.Errorf("read CA certificate from %sCERTIFICATE", prefix)
+			}
+			cfg.RootCAs = x509.NewCertPool()
+			if !cfg.RootCAs.AppendCertsFromPEM(pem) {
+				return nil, fmt.Errorf("no PEM CA certificates in %sCERTIFICATE", prefix)
+			}
+			break
+		}
+	}
+	for _, prefix := range []string{specific, general} {
+		cert, key := env(prefix, "CLIENT_CERTIFICATE"), env(prefix, "CLIENT_KEY")
+		if cert != "" && key != "" {
+			pair, err := tls.LoadX509KeyPair(cert, key)
+			if err != nil {
+				return nil, fmt.Errorf("load client certificate pair from %sCLIENT_CERTIFICATE and %sCLIENT_KEY", prefix, prefix)
+			}
+			cfg.Certificates = []tls.Certificate{pair}
+			break
+		}
+	}
+	if cfg.RootCAs != nil || len(cfg.Certificates) > 0 {
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.TLSClientConfig = cfg
+		client.Transport = transport
+	}
+	return client, nil
 }
 
 // normaliseGRPCEndpoint prepares a gRPC endpoint. gRPC exporters take host:port
