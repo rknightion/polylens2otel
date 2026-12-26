@@ -30,6 +30,19 @@ export PL2O_OTLP__ENDPOINT='https://otlp.example.com/otlp'
 # PL2O_OTLP__ENDPOINT=http://collector.example:4318, which is sent no Authorization header.
 export PL2O_OTLP__GRAFANA_CLOUD__INSTANCE_ID='<instance-id>'
 export PL2O_OTLP__GRAFANA_CLOUD__TOKEN='<token>'
+```
+
+Check the file and environment settings before starting the exporter:
+
+```sh
+bin/polylens2otel -config config.yaml -check-config
+```
+
+The check includes the log settings. It exits 0 if the configuration is valid or 1 with a diagnostic on standard error if it is not. It does not write state or use the network, so it cannot check credentials, connectivity or whether the state directory is writable.
+
+Start the exporter with the same file and environment:
+
+```sh
 bin/polylens2otel -config config.yaml
 ```
 

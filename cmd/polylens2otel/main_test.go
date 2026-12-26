@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,6 +29,78 @@ func TestVersionExitsWithoutConfiguration(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "commit=") {
 		t.Fatalf("version output = %q", stdout.String())
+	}
+}
+
+func TestCheckConfigExitsWithoutStartingRuntime(t *testing.T) {
+	// An occupied port makes even an attempt to start the health server fail.
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		http.Error(w, "unexpected request", http.StatusBadRequest)
+	}))
+	defer server.Close()
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(path, []byte("phone:\n  enabled: false\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	state := filepath.Join(dir, "state")
+	t.Setenv("PL2O_STATE__DIR", state)
+	t.Setenv("PL2O_HEALTH__LISTEN", listener.Addr().String())
+	t.Setenv("PL2O_OTLP__ENDPOINT", server.URL)
+	t.Setenv("PL2O_LENS__CLIENT_ID", "test")
+	t.Setenv("PL2O_LENS__CLIENT_SECRET", t.Name())
+	t.Setenv("PL2O_LENS__TOKEN_URL", server.URL+"/token")
+	t.Setenv("PL2O_LENS__GRAPHQL_URL", server.URL+"/graphql")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	var stdout, stderr bytes.Buffer
+	if code := run(ctx, []string{"-config", path, "-check-config"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("-check-config exit = %d, want 0: %s", code, &stderr)
+	}
+	if _, err := os.Stat(state); !os.IsNotExist(err) {
+		t.Errorf("-check-config must not create state.dir; stat error = %v", err)
+	}
+	if got := requests.Load(); got != 0 {
+		t.Errorf("-check-config made %d network requests, want 0", got)
+	}
+}
+
+func TestCheckConfigNamesInvalidSettings(t *testing.T) {
+	t.Setenv("PL2O_PHONE__ENABLED", "false")
+	t.Setenv("PL2O_OTLP__ENDPOINT", "http://collector.example:4318")
+	for _, tc := range []struct{ env, value, setting string }{
+		{"PL2O_OTLP__PROTOCOL", "invalid", "otlp.protocol"},
+		{"PL2O_LOG__LEVEL", "invalid", "log.level"},
+		{"PL2O_LOG__FORMAT", "invalid", "log.format"},
+		{"PL2O_STATE__DIR", "   ", "state.dir"},
+	} {
+		t.Run(tc.setting, func(t *testing.T) {
+			t.Setenv(tc.env, tc.value)
+			var stdout, stderr bytes.Buffer
+			if code := run(t.Context(), []string{"-check-config"}, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), tc.setting) {
+				t.Fatalf("-check-config exit = %d, want 1 with %s named: %s", code, tc.setting, &stderr)
+			}
+		})
+	}
+}
+
+func TestCheckConfigRejectsOtherExitModes(t *testing.T) {
+	for _, other := range []string{"-healthcheck", "-version"} {
+		t.Run(other, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if code := run(t.Context(), []string{"-check-config", other}, &stdout, &stderr); code != 2 {
+				t.Fatalf("-check-config combined with %s exited %d, want 2: %s", other, code, &stderr)
+			}
+		})
 	}
 }
 

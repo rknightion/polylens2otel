@@ -291,7 +291,7 @@ func (c Config) Validate() error {
 	if c.Cardinality.MaxDevices < 1 {
 		return fmt.Errorf("cardinality.max_devices must be positive")
 	}
-	if c.State.Dir == "" {
+	if strings.TrimSpace(c.State.Dir) == "" {
 		return fmt.Errorf("state.dir is required")
 	}
 	if err := ValidateLoopbackListen(c.Health.Listen); err != nil {
