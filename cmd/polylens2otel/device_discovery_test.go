@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -14,9 +15,20 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
+	lognoop "go.opentelemetry.io/otel/log/noop"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
+	tracenoop "go.opentelemetry.io/otel/trace/noop"
 
+	"github.com/rknightion/polylens2otel/internal/collector"
+	lenscollector "github.com/rknightion/polylens2otel/internal/collectors/lens"
+	phonecollector "github.com/rknightion/polylens2otel/internal/collectors/phone"
+	"github.com/rknightion/polylens2otel/internal/config"
+	"github.com/rknightion/polylens2otel/internal/lensclient"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
 	"github.com/rknightion/polylens2otel/internal/phonetarget"
+	"github.com/rknightion/polylens2otel/internal/telemetry"
+	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
 func TestRuntimeRefreshesPhoneTargetsAndStream(t *testing.T) {
@@ -237,4 +249,235 @@ func (p discoveryPhone) ConfigGet(ctx context.Context, params []string) (map[str
 		p.record("config")
 	}
 	return p.phoneProbeAPI.ConfigGet(ctx, params)
+}
+
+func TestStreamedAndPolledDeviceMetricsShareModelAndSite(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	var phase atomic.Int32
+	var wsConnections atomic.Int32
+	subscribed := make(chan struct{}, 4)
+	sendFrame := make(chan bool, 4)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/token":
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `{"access_token":"canary","expires_in":3600}`)
+		case "/graphql":
+			w.Header().Set("Content-Type", "application/json")
+			model, siteName := "Edge E350", "Home"
+			if phase.Load() > 0 {
+				model, siteName = "Edge E350 Rev2", "Office"
+			}
+			fmt.Fprintf(w, `{"data":{"tenant":{"inventory":{"deviceSearch":{"edges":[{"node":{
+				"id":"482567139733","name":"deskie","connected":true,
+				"internalIp":"192.0.2.139","externalIp":"198.51.100.31",
+				"hardwareModel":%q,"productId":"PID-EDGE-E350",
+				"macAddress":"48:25:67:13:97:33","softwareVersion":"8.6.0.1321","softwareBuild":"1321",
+				"site":{"id":"site-1","name":%q}
+			}}]}}}}}`, model, siteName)
+		case "/stream":
+			wsConnections.Add(1)
+			conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{"graphql-transport-ws"}})
+			if err != nil {
+				return
+			}
+			defer conn.CloseNow()
+			var init struct{ Type string }
+			if wsjson.Read(ctx, conn, &init) != nil || init.Type != "connection_init" {
+				return
+			}
+			if wsjson.Write(ctx, conn, map[string]string{"type": "connection_ack"}) != nil {
+				return
+			}
+			var sub struct{ Type string }
+			if wsjson.Read(ctx, conn, &sub) != nil || sub.Type != "subscribe" {
+				return
+			}
+			subscribed <- struct{}{}
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case connected := <-sendFrame:
+					frame := map[string]any{
+						"id":   "1",
+						"type": "next",
+						"payload": map[string]any{
+							"data": map[string]any{
+								"deviceStream": map[string]any{
+									"connected":  connected,
+									"externalIp": "198.51.100.31",
+									"id":         "482567139733",
+									"macAddress": "48:25:67:13:97:33",
+									"name":       "deskie",
+									"productId":  "PID-EDGE-E350",
+									"siteId":     "site-1",
+									"tenantId":   "tenant-a",
+								},
+							},
+						},
+					}
+					if wsjson.Write(ctx, conn, frame) != nil {
+						return
+					}
+				}
+			}
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	reader := sdkmetric.NewManualReader()
+	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+	t.Cleanup(func() {
+		if err := provider.Shutdown(context.Background()); err != nil {
+			t.Errorf("shutdown meter provider: %v", err)
+		}
+	})
+	emitter := telemetry.NewEmitter(
+		provider.Meter("test"),
+		lognoop.NewLoggerProvider().Logger("test"),
+		tracenoop.NewTracerProvider().Tracer("test"),
+	)
+
+	lens, err := lensclient.New(lensclient.Config{
+		TokenURL: srv.URL + "/token", GraphQLURL: srv.URL + "/graphql",
+		ClientID: "test", ClientSecret: "secret", PageSize: 50,
+		MaxAttempts: 1, MinBackoff: time.Millisecond, MaxBackoff: time.Millisecond,
+		HTTPClient: srv.Client(), Emitter: emitter,
+	})
+	if err != nil {
+		t.Fatalf("lensclient.New(): %v", err)
+	}
+
+	cfg := config.Default()
+	cfg.Lens.Tenants = []string{"tenant-a"}
+	cfg.Lens.WebSocketURL = "ws" + strings.TrimPrefix(srv.URL, "http") + "/stream"
+	cfg.Lens.Stream.Enabled = true
+	cfg.Lens.Stream.AckTimeout = time.Second
+	cfg.Lens.Stream.MinBackoff = time.Millisecond
+	cfg.Lens.Stream.MaxBackoff = 5 * time.Millisecond
+	cfg.Collectors.LensDevices = 25 * time.Millisecond
+	cfg.Cardinality.MaxDevices = 2
+
+	registry := collector.NewRegistry()
+	lenscollector.Register(collector.Deps{Config: &cfg, Registry: registry, Services: map[string]any{"lens": lens}})
+	for _, entry := range registry.Entries() {
+		if entry.ID() == "lens.devices" {
+			if err := entry.Collect(ctx, emitter); err != nil {
+				t.Fatalf("polled lens.devices Collect(): %v", err)
+			}
+		}
+	}
+
+	_, initialDevices, err := discoverDevices(ctx, lens, cfg.Lens.Tenants, cfg.Cardinality.MaxDevices)
+	if err != nil {
+		t.Fatalf("discoverDevices(): %v", err)
+	}
+
+	refreshed := make(chan []lensclient.Device, 8)
+	done := make(chan error, 1)
+	go func() {
+		done <- refreshDevices(ctx, &cfg, lens, emitter, slog.New(slog.DiscardHandler), initialDevices, phonecollector.NewTargetSet(nil),
+			func(_ context.Context, devices []lensclient.Device) ([]phonecollector.Target, error) {
+				refreshed <- devices
+				return nil, nil
+			})
+	}()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("refreshDevices() error = %v", err)
+		}
+	}()
+
+	select {
+	case <-subscribed:
+	case <-ctx.Done():
+		t.Fatal("stream did not subscribe")
+	}
+
+	collectMetric := func() (connected []metricdata.DataPoint[float64], messages float64) {
+		t.Helper()
+		var rm metricdata.ResourceMetrics
+		if err := reader.Collect(ctx, &rm); err != nil {
+			t.Fatalf("reader.Collect(): %v", err)
+		}
+		for _, scope := range rm.ScopeMetrics {
+			for _, m := range scope.Metrics {
+				switch m.Name {
+				case semconv.PolylensDeviceConnectedName:
+					if g, ok := m.Data.(metricdata.Gauge[float64]); ok {
+						connected = g.DataPoints
+					}
+				case semconv.StreamMessagesName:
+					if s, ok := m.Data.(metricdata.Sum[float64]); ok {
+						for _, pt := range s.DataPoints {
+							messages += pt.Value
+						}
+					}
+				}
+			}
+		}
+		return connected, messages
+	}
+	waitForMessages := func(want float64) []metricdata.DataPoint[float64] {
+		t.Helper()
+		for {
+			pts, msgs := collectMetric()
+			if msgs >= want {
+				return pts
+			}
+			select {
+			case <-ctx.Done():
+				t.Fatalf("timed out waiting for %v stream messages (got %v)", want, msgs)
+			case <-time.After(5 * time.Millisecond):
+			}
+		}
+	}
+
+	sendFrame <- false
+	pts := waitForMessages(1)
+	if len(pts) != 1 {
+		t.Fatalf("polylens.device.connected series count = %d, want 1 (streamed and polled must share device.model and site.name)", len(pts))
+	}
+	gotModel, _ := pts[0].Attributes.Value(semconv.DeviceModelKey)
+	gotSite, _ := pts[0].Attributes.Value(semconv.SiteNameKey)
+	if gotModel.AsString() != "Edge E350" || gotSite.AsString() != "Home" || pts[0].Value != 0 {
+		t.Fatalf("series = (model=%q, site=%q, value=%v), want (Edge E350, Home, 0)", gotModel.AsString(), gotSite.AsString(), pts[0].Value)
+	}
+
+	phase.Store(1)
+	for {
+		select {
+		case updated := <-refreshed:
+			if len(updated) == 1 && updated[0].HardwareModel == "Edge E350 Rev2" && updated[0].Site != nil && updated[0].Site.Name == "Office" {
+				goto sendSecondFrame
+			}
+		case <-ctx.Done():
+			t.Fatal("timed out waiting for discovery metadata refresh")
+		}
+	}
+
+sendSecondFrame:
+	sendFrame <- true
+	pts = waitForMessages(2)
+	foundUpdated := false
+	for _, pt := range pts {
+		m, _ := pt.Attributes.Value(semconv.DeviceModelKey)
+		s, _ := pt.Attributes.Value(semconv.SiteNameKey)
+		if m.AsString() == "Edge E350 Rev2" && s.AsString() == "Office" && pt.Value == 1 {
+			foundUpdated = true
+		}
+	}
+	if !foundUpdated {
+		t.Fatalf("stream did not emit updated metadata (Edge E350 Rev2, Office, 1); points = %+v", pts)
+	}
+	if got := wsConnections.Load(); got != 1 {
+		t.Fatalf("websocket connections = %d, want 1 without restarting the stream on metadata refresh", got)
+	}
 }

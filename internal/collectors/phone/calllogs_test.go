@@ -174,6 +174,117 @@ func TestCallLogsMixedSnapshotUsesSavedWatermark(t *testing.T) {
 	}
 }
 
+func TestCallLogsEmitLateCompletingRecordOnce(t *testing.T) {
+	t.Parallel()
+	shortMissed := json.RawMessage(`{"LineNumber":"2","StartTime":"2026-08-13T10:30:00","RemotePartyName":"redacted","Duration":"0 secs"}`)
+	longPlaced := json.RawMessage(`{"LineNumber":"1","StartTime":"2026-08-13T10:00:00","RemotePartyName":"redacted","Duration":"2400 secs"}`)
+	api := callLogAPI(phoneclient.CallLogs{Missed: []json.RawMessage{shortMissed}})
+	target := Target{
+		TenantID: "tenant-a",
+		Device:   telemetry.Device{ID: "deskie-id", Name: "deskie"},
+		API:      api,
+		StateDir: t.TempDir(),
+	}
+	collector := NewCallLogs([]Target{target})
+
+	poll1 := telemetrytest.New()
+	if err := collector.Collect(t.Context(), poll1.Emitter()); err != nil {
+		t.Fatalf("poll 1 collect call logs: %v", err)
+	}
+	if got := len(poll1.Logs()); got != 1 {
+		t.Fatalf("poll 1 logs = %d, want 1", got)
+	}
+
+	api.callLogs = phoneclient.CallLogs{
+		Missed: []json.RawMessage{shortMissed},
+		Placed: []json.RawMessage{longPlaced},
+	}
+	poll2 := telemetrytest.New()
+	if err := collector.Collect(t.Context(), poll2.Emitter()); err != nil {
+		t.Fatalf("poll 2 collect call logs: %v", err)
+	}
+	if got := len(poll2.Logs()); got != 1 {
+		t.Fatalf("poll 2 logs = %d, want 1 late-completing phone call record", got)
+	}
+	if got := poll2.Logs()[0].Attrs[string(semconv.StartedAtKey)]; got != "2026-08-13T10:00:00" {
+		t.Errorf("poll 2 started_at = %q, want 2026-08-13T10:00:00", got)
+	}
+	assertMetric(t, poll2, semconv.PolyphoneCallsName, 1, map[string]string{string(semconv.DirectionKey): "placed"})
+
+	poll3 := telemetrytest.New()
+	if err := NewCallLogs([]Target{target}).Collect(t.Context(), poll3.Emitter()); err != nil {
+		t.Fatalf("poll 3 collect call logs: %v", err)
+	}
+	if len(poll3.Logs()) != 0 || len(poll3.Metrics()) != 0 {
+		t.Fatalf("poll 3 replayed records: logs %v, metrics %v", poll3.Logs(), poll3.Metrics())
+	}
+}
+
+func TestCallLogsPreUpgradeCheckpointDoesNotReplayAndAllowsLaterLateCalls(t *testing.T) {
+	t.Parallel()
+	stateDir := t.TempDir()
+	row := func(start string) json.RawMessage {
+		return json.RawMessage(`{"LineNumber":"1","StartTime":"` + start + `","RemotePartyName":"redacted","Duration":"15 secs"}`)
+	}
+	api := callLogAPI(phoneclient.CallLogs{
+		Placed: []json.RawMessage{row("2026-08-13T12:00:00"), row("2026-08-13T11:00:00")},
+	})
+	target := Target{
+		TenantID: "tenant-a",
+		Device:   telemetry.Device{ID: "deskie-id", Name: "deskie"},
+		API:      api,
+		StateDir: stateDir,
+	}
+	collector := newCallLogs(NewTargetSet([]Target{target}), stateDir, 5*time.Minute)
+	path := collector.watermarkPath(target)
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatalf("create checkpoint directory: %v", err)
+	}
+	existing := []byte(`{"version":1,"start_time":"2026-08-13T12:00:00+01:00","keys":["deskie-id\u00002026-08-13T12:00:00"]}`)
+	if err := os.WriteFile(path, existing, 0o600); err != nil {
+		t.Fatalf("write existing v1 checkpoint: %v", err)
+	}
+
+	poll1 := telemetrytest.New()
+	if err := collector.Collect(t.Context(), poll1.Emitter()); err != nil {
+		t.Fatalf("poll 1 collect call logs: %v", err)
+	}
+	if got := len(poll1.Logs()); got != 0 {
+		t.Fatalf("poll 1 logs = %d, want 0 without replaying pre-upgrade rows", got)
+	}
+
+	api.callLogs = phoneclient.CallLogs{
+		Placed: []json.RawMessage{row("2026-08-13T12:30:00"), row("2026-08-13T12:00:00"), row("2026-08-13T11:00:00")},
+	}
+	poll2 := telemetrytest.New()
+	if err := collector.Collect(t.Context(), poll2.Emitter()); err != nil {
+		t.Fatalf("poll 2 collect call logs: %v", err)
+	}
+	if got := len(poll2.Logs()); got != 1 || poll2.Logs()[0].Attrs[string(semconv.StartedAtKey)] != "2026-08-13T12:30:00" {
+		t.Fatalf("poll 2 logs = %#v, want only 2026-08-13T12:30:00", poll2.Logs())
+	}
+
+	api.callLogs = phoneclient.CallLogs{
+		Placed:   []json.RawMessage{row("2026-08-13T12:30:00"), row("2026-08-13T12:00:00"), row("2026-08-13T11:00:00")},
+		Received: []json.RawMessage{row("2026-08-13T12:15:00")},
+	}
+	poll3 := telemetrytest.New()
+	if err := collector.Collect(t.Context(), poll3.Emitter()); err != nil {
+		t.Fatalf("poll 3 collect call logs: %v", err)
+	}
+	if got := len(poll3.Logs()); got != 1 || poll3.Logs()[0].Attrs[string(semconv.StartedAtKey)] != "2026-08-13T12:15:00" {
+		t.Fatalf("poll 3 logs = %#v, want late call 2026-08-13T12:15:00", poll3.Logs())
+	}
+
+	poll4 := telemetrytest.New()
+	if err := collector.Collect(t.Context(), poll4.Emitter()); err != nil {
+		t.Fatalf("poll 4 collect call logs: %v", err)
+	}
+	if got := len(poll4.Logs()); got != 0 {
+		t.Fatalf("poll 4 logs = %d, want 0 without replay", got)
+	}
+}
+
 func TestCallLogsMigrateLegacyUTCCheckpointToPhoneTimezone(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()

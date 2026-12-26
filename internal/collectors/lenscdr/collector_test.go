@@ -114,6 +114,42 @@ func TestCollectReadsWatermarkWrittenBeforeUpgrade(t *testing.T) {
 	}
 }
 
+func TestCollectEmitsLateCompletingCDROnce(t *testing.T) {
+	t.Parallel()
+	shortCall := `{"node":{"deviceId":"device-b","mac":"482567908b97","startTime":"2026-01-15T10:05:00Z","endTime":"2026-01-15T10:10:00Z","callDirection":"OUTGOING","hardwareModel":"Edge E350"}}`
+	longCall := `{"node":{"deviceId":"device-a","mac":"482567139733","startTime":"2026-01-15T10:00:00Z","endTime":"2026-01-15T10:30:00Z","callDirection":"INCOMING","hardwareModel":"Edge E350"}}`
+	poll1Page := json.RawMessage(`{"meetingRecordLists":{"pageInfo":{"hasNextPage":false},"edges":[` + shortCall + `]}}`)
+	poll2Page := json.RawMessage(`{"meetingRecordLists":{"pageInfo":{"hasNextPage":false},"edges":[` + shortCall + `,` + longCall + `]}}`)
+	stateDir := filepath.Join(t.TempDir(), "state")
+
+	poll1 := telemetrytest.New()
+	if err := New(&fakeQuery{responses: []json.RawMessage{poll1Page}}, stateDir, "tenant-a").Collect(t.Context(), poll1.Emitter()); err != nil {
+		t.Fatalf("poll 1 Collect() error = %v", err)
+	}
+	if got := len(poll1.Logs()); got != 1 {
+		t.Fatalf("poll 1 logs = %d, want 1", got)
+	}
+
+	poll2 := telemetrytest.New()
+	if err := New(&fakeQuery{responses: []json.RawMessage{poll2Page}}, stateDir, "tenant-a").Collect(t.Context(), poll2.Emitter()); err != nil {
+		t.Fatalf("poll 2 Collect() error = %v", err)
+	}
+	if got := len(poll2.Logs()); got != 1 {
+		t.Fatalf("poll 2 logs = %d, want 1 late-completing CDR", got)
+	}
+	if got := poll2.Logs()[0].Attrs[string(semconv.DeviceIDKey)]; got != "device-a" {
+		t.Errorf("poll 2 device.id = %q, want device-a", got)
+	}
+
+	poll3 := telemetrytest.New()
+	if err := New(&fakeQuery{responses: []json.RawMessage{poll2Page}}, stateDir, "tenant-a").Collect(t.Context(), poll3.Emitter()); err != nil {
+		t.Fatalf("poll 3 Collect() error = %v", err)
+	}
+	if got := len(poll3.Logs()); got != 0 {
+		t.Errorf("poll 3 logs = %d, want 0 without replay", got)
+	}
+}
+
 func TestCollectEmitsAllValidRowsWhenPageIsNewestFirst(t *testing.T) {
 	fixture := readFixture(t)
 	page := fixturePage(t, fixture, false, "")
