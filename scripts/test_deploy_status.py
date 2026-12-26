@@ -356,13 +356,22 @@ class DeploymentEvidence(unittest.TestCase):
         self.assertEqual(result["image_digest_source"], "registry")
 
     def test_current_edge_with_reviewed_publisher_pin(self):
-        pin = "434216718d14945dbc6786a4043160d6eaa237e9"
-        self.set_publisher_pin(pin)
-        result = self.run_command(0)
-        self.assertEqual(result["runtime_version"], self.revision[:7])
-        self.signature.assert_called_once_with(
-            self.digest, self.revision, f"https://github.com/{deploy.PUBLISHER}@{pin}", "push"
-        )
+        for pin in (
+            "434216718d14945dbc6786a4043160d6eaa237e9",
+            "257cc4ef4873e83d71b3f6b764a94ced14d95bc9",
+        ):
+            with self.subTest(pin=pin):
+                self.signature.reset_mock()
+                self.set_publisher_pin(pin)
+                result = self.run_command(0)
+                self.assertEqual(result["runtime_version"], self.revision[:7])
+                self.assertEqual(result["image_digest"], self.digest)
+                self.signature.assert_called_once_with(
+                    self.digest,
+                    self.revision,
+                    f"https://github.com/{deploy.PUBLISHER}@{pin}",
+                    "push",
+                )
 
     def test_current_edge_with_unknown_publisher_pin_is_unread(self):
         self.set_publisher_pin("434216718d14945dbc6786a4043160d6eaa237e0")
