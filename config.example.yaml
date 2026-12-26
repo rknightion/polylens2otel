@@ -42,8 +42,9 @@ phone:
   # Enable phone REST collectors. When enabled, phone.auth.password is required.
   enabled: true
   # Static per-device targets. Each <device-id> overrides Lens internalIp; without Lens credentials each key must be the phone certificate's 12-hex-digit MAC. Discovery never scans.
-  targets:
-    <device-id>: phone.example.invalid
+  targets: {}
+  # Example (replace {} with the mapping below):
+  #   <device-id>: phone.example.invalid
   # Read-only phone configuration parameters requested by the phone config collector; at most 50 to bound the phone response and resulting metric-series count.
   config_params: ["reg.1.address", "reg.2.address", "reg.1.label", "device.syslog.serverName", "tcpIpApp.sntp.address", "softkey.1.enable"]
   # Timeout for an individual phone REST request.

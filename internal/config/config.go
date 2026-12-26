@@ -238,6 +238,11 @@ func envTransform(key, value string) (string, any) {
 	return strings.ReplaceAll(key, "__", keyDelim), value
 }
 
+// EnvName returns the environment variable for a dotted configuration key.
+func EnvName(key string) string {
+	return EnvPrefix + strings.ToUpper(strings.ReplaceAll(key, keyDelim, "__"))
+}
+
 func (c Config) Validate() error {
 	var missing []string
 	// Grafana Cloud credentials are optional (a plain OTLP endpoint needs none)
@@ -273,6 +278,9 @@ func (c Config) Validate() error {
 		}
 	}
 	if len(missing) > 0 {
+		for i, key := range missing {
+			missing[i] = fmt.Sprintf("%s (set %s)", key, EnvName(key))
+		}
 		return fmt.Errorf("required configuration missing: %s", strings.Join(missing, ", "))
 	}
 	if !lensClientIDSet && c.Phone.Enabled && len(c.Phone.Targets) > 0 {
@@ -292,7 +300,7 @@ func (c Config) Validate() error {
 		return fmt.Errorf("cardinality.max_devices must be positive")
 	}
 	if strings.TrimSpace(c.State.Dir) == "" {
-		return fmt.Errorf("state.dir is required")
+		return fmt.Errorf("state.dir is required (set %s)", EnvName("state.dir"))
 	}
 	if err := ValidateLoopbackListen(c.Health.Listen); err != nil {
 		return err
