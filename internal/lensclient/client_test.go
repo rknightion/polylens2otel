@@ -163,7 +163,7 @@ func TestDevicePaginationRetainsPageSize(t *testing.T) {
 
 func TestQueryRejectsMutationBeforeTransport(t *testing.T) {
 	var calls atomic.Int32
-	c, err := New(Config{TokenURL: "http://example.invalid/token", GraphQLURL: "http://example.invalid/graphql", ClientID: "client", ClientSecret: "secret", HTTPClient: &http.Client{Transport: roundTripperFunc(func(*http.Request) (*http.Response, error) { calls.Add(1); return nil, nil })}})
+	c, err := New(Config{TokenURL: "https://example.invalid/token", GraphQLURL: "https://example.invalid/graphql", ClientID: "client", ClientSecret: "secret", HTTPClient: &http.Client{Transport: roundTripperFunc(func(*http.Request) (*http.Response, error) { calls.Add(1); return nil, nil })}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,3 +381,83 @@ func newTestClient(t *testing.T, baseURL string) *Client {
 type roundTripperFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestNewLensEndpointSchemesAcceptsEncryptedAndLoopback(t *testing.T) {
+	t.Parallel()
+
+	valid := []string{
+		"https://remote.example/endpoint",
+		"http://localhost/endpoint",
+		"http://LOCALHOST:8080/endpoint",
+		"http://127.0.0.1/endpoint",
+		"http://127.0.0.1:8080/endpoint",
+		"http://127.0.0.2:8080/endpoint",
+		"http://[::1]/endpoint",
+		"http://[::1]:8080/endpoint",
+	}
+	for _, endpoint := range valid {
+		if _, err := New(Config{
+			TokenURL: endpoint, GraphQLURL: endpoint,
+			ClientID: "client", ClientSecret: "secret",
+		}); err != nil {
+			t.Fatalf("New() rejected valid endpoint %q: %v", endpoint, err)
+		}
+	}
+}
+
+func TestNewLensEndpointSchemesRejectsInvalidEndpoints(t *testing.T) {
+	t.Parallel()
+
+	userInfo := "secretuser" + ":" + "secretpass@"
+	invalid := []string{
+		"http://" + userInfo + "remote.example/endpoint",
+		"http://localhost.example/endpoint",
+		"http://0.0.0.0:8080/endpoint",
+		"ftp://" + userInfo + "remote.example/endpoint",
+		"wss://" + userInfo + "remote.example/endpoint",
+		"remote.example/endpoint",
+		"",
+		"   ",
+		"https:///endpoint",
+		"https://:8443/endpoint",
+		"http://" + userInfo + "/endpoint",
+	}
+	cases := []struct {
+		setting string
+		build   func(string) Config
+	}{
+		{
+			setting: "TokenURL",
+			build: func(u string) Config {
+				return Config{TokenURL: u, GraphQLURL: "https://remote.example/graphql", ClientID: "client", ClientSecret: "secret"}
+			},
+		},
+		{
+			setting: "GraphQLURL",
+			build: func(u string) Config {
+				return Config{TokenURL: "https://remote.example/token", GraphQLURL: u, ClientID: "client", ClientSecret: "secret"}
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		for _, raw := range invalid {
+			_, err := New(tc.build(raw))
+			if err == nil {
+				t.Fatalf("New() accepted invalid %s %q", tc.setting, raw)
+			}
+			msg := err.Error()
+			if !strings.Contains(msg, tc.setting) {
+				t.Fatalf("New() error %q for %s did not name the setting", msg, tc.setting)
+			}
+			for _, forbidden := range []string{"secretuser", "secretpass", "remote.example", "localhost.example", "0.0.0.0"} {
+				if strings.Contains(msg, forbidden) {
+					t.Fatalf("New() error %q echoed URL or credentials (%q)", msg, forbidden)
+				}
+			}
+			if strings.TrimSpace(raw) != "" && strings.Contains(msg, raw) {
+				t.Fatalf("New() error %q echoed raw URL %q", msg, raw)
+			}
+		}
+	}
+}
