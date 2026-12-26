@@ -9,8 +9,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -25,6 +27,44 @@ const (
 	testHeaderName  = "x-example-header"
 	testHeaderValue = "synthetic-value"
 )
+
+func TestOTLPEnvironmentHeaderDiagnostics(t *testing.T) {
+	// Capture the SDK's own stderr as well as provider errors, with only test settings.
+	if os.Getenv("TEST_OTLP_DIAGNOSTICS") != "1" {
+		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestOTLPEnvironmentHeaderDiagnostics$")
+		cmd.Env = []string{"TEST_OTLP_DIAGNOSTICS=1"}
+		out, err := cmd.CombinedOutput()
+		if strings.Contains(string(out), testHeaderValue) {
+			t.Fatal("expected setting-only diagnostics")
+		}
+		if err != nil {
+			t.Fatalf("provider checks: %v: %s", err, out)
+		}
+		return
+	}
+
+	for _, protocol := range []string{"http", "grpc"} {
+		for _, prefix := range []string{"", "METRICS_", "LOGS_", "TRACES_"} {
+			key := "OTEL_EXPORTER_OTLP_" + prefix + "HEADERS"
+			t.Run(protocol+"/"+key, func(t *testing.T) {
+				for _, input := range []string{testHeaderValue, testHeaderValue + " key=x", "x=" + testHeaderValue + "%zz"} {
+					t.Setenv(key, input)
+					p, err := NewProviders(t.Context(), ProviderOptions{Protocol: protocol, Endpoint: "http://127.0.0.1:1"})
+					if p != nil {
+						ctx, cancel := context.WithCancel(t.Context())
+						cancel()
+						_ = p.Shutdown(ctx)
+					}
+					if err == nil || !strings.Contains(err.Error(), key) || strings.Contains(err.Error(), testHeaderValue) {
+						t.Errorf("expected a diagnostic identifying only %s", key)
+					}
+				}
+			})
+		}
+	}
+}
 
 func TestOTLPEnvironmentHeadersHTTP(t *testing.T) {
 	for _, redirect := range []bool{false, true} {
