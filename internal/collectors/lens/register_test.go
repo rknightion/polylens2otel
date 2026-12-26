@@ -10,9 +10,15 @@ import (
 	"testing"
 	"time"
 
+	lognoop "go.opentelemetry.io/otel/log/noop"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
+	tracenoop "go.opentelemetry.io/otel/trace/noop"
+
 	"github.com/rknightion/polylens2otel/internal/collector"
 	"github.com/rknightion/polylens2otel/internal/config"
 	"github.com/rknightion/polylens2otel/internal/lensclient"
+	"github.com/rknightion/polylens2otel/internal/telemetry"
 	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetrytest"
 )
@@ -111,6 +117,110 @@ func TestActiveCallsCollectorDoesNotInventStateForEmptyFixture(t *testing.T) {
 		if metric.Name == semconv.PolylensDeviceActiveCallsName {
 			t.Fatalf("empty active-calls fixture emitted %#v", metric)
 		}
+	}
+}
+
+func TestActiveCallsCollectorZerosClearedCallState(t *testing.T) {
+	client := fixtureClient(t)
+	registry := registerFixtureCollectors(t, client, 2)
+	activeCalls := collectorByID(t, registry, activeCallsID)
+
+	reader := sdkmetric.NewManualReader()
+	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+	t.Cleanup(func() {
+		if err := provider.Shutdown(context.Background()); err != nil {
+			t.Errorf("shutdown meter provider: %v", err)
+		}
+	})
+	emitter := telemetry.NewEmitter(
+		provider.Meter("test"),
+		lognoop.NewLoggerProvider().Logger("test"),
+		tracenoop.NewTracerProvider().Tracer("test"),
+	)
+
+	readActiveCalls := func(deviceID string) map[string]float64 {
+		t.Helper()
+		var collected metricdata.ResourceMetrics
+		if err := reader.Collect(t.Context(), &collected); err != nil {
+			t.Fatalf("collect metrics: %v", err)
+		}
+		values := make(map[string]float64)
+		for _, scope := range collected.ScopeMetrics {
+			for _, m := range scope.Metrics {
+				if m.Name != semconv.PolylensDeviceActiveCallsName {
+					continue
+				}
+				gauge, ok := m.Data.(metricdata.Gauge[float64])
+				if !ok {
+					t.Fatalf("metric %q data = %T, want gauge", m.Name, m.Data)
+				}
+				for _, pt := range gauge.DataPoints {
+					dev, _ := pt.Attributes.Value(semconv.DeviceIDKey)
+					if dev.AsString() != deviceID {
+						continue
+					}
+					state, _ := pt.Attributes.Value(semconv.StateKey)
+					values[state.AsString()] = pt.Value
+				}
+			}
+		}
+		return values
+	}
+
+	client.calls["482567139733"] = []lensclient.Call{{ID: "call-a", State: "connected"}, {ID: "call-b", State: "connected"}}
+	if err := activeCalls.Collect(t.Context(), emitter); err != nil {
+		t.Fatalf("poll 1 Collect() error = %v", err)
+	}
+	if got := readActiveCalls("482567139733"); !maps.Equal(got, map[string]float64{"connected": 2}) {
+		t.Fatalf("poll 1 active_calls = %v, want map[connected:2]", got)
+	}
+
+	client.calls["482567139733"] = nil
+	if err := activeCalls.Collect(t.Context(), emitter); err != nil {
+		t.Fatalf("poll 2 Collect() error = %v", err)
+	}
+	if got := readActiveCalls("482567139733"); got["connected"] != 0 {
+		t.Fatalf("poll 2 active_calls = %v, want connected cleared to 0", got)
+	}
+
+	client.calls["482567139733"] = []lensclient.Call{{ID: "call-c", State: "ringing"}}
+	if err := activeCalls.Collect(t.Context(), emitter); err != nil {
+		t.Fatalf("poll 3 Collect() error = %v", err)
+	}
+	if got := readActiveCalls("482567139733"); got["ringing"] != 1 || got["connected"] != 0 {
+		t.Fatalf("poll 3 active_calls = %v, want ringing=1 connected=0", got)
+	}
+
+	client.calls["482567139733"] = []lensclient.Call{{ID: "call-c", State: "connected"}}
+	if err := activeCalls.Collect(t.Context(), emitter); err != nil {
+		t.Fatalf("poll 4 Collect() error = %v", err)
+	}
+	if got := readActiveCalls("482567139733"); got["ringing"] != 0 || got["connected"] != 1 {
+		t.Fatalf("poll 4 active_calls = %v, want ringing=0 connected=1", got)
+	}
+}
+
+func TestActiveCallsCollectorZerosDisappearedDevice(t *testing.T) {
+	client := fixtureClient(t)
+	registry := registerFixtureCollectors(t, client, 2)
+	activeCalls := collectorByID(t, registry, activeCallsID)
+	recorder := telemetrytest.New()
+
+	client.calls["482567139733"] = []lensclient.Call{{ID: "call-a", State: "connected"}}
+	if err := activeCalls.Collect(t.Context(), recorder.Emitter()); err != nil {
+		t.Fatalf("poll 1 Collect() error = %v", err)
+	}
+
+	client.devices = client.devices[1:]
+	if err := activeCalls.Collect(t.Context(), recorder.Emitter()); err != nil {
+		t.Fatalf("poll 2 Collect() error = %v", err)
+	}
+	if !recorder.HasMetric(semconv.PolylensDeviceActiveCallsName, map[string]string{
+		string(semconv.TenantIDKey): "tenant-a",
+		string(semconv.DeviceIDKey): "482567139733",
+		string(semconv.StateKey):    "connected",
+	}, 0) {
+		t.Fatalf("missing zeroed active_calls metric for disappeared device: %+v", recorder.Metrics())
 	}
 }
 
