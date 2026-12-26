@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"maps"
 	"testing"
 	"time"
@@ -45,7 +46,7 @@ func TestCDRHealthIsolatedByTenant(t *testing.T) {
 		Services: map[string]any{"lensclient": cdrHealthQuery{failedTenant: failed}},
 	})
 
-	scheduler := collector.NewScheduler(emitter)
+	scheduler := collector.NewScheduler(emitter, slog.Default())
 	runErrors := 0
 	for _, c := range registry.Entries() {
 		if err := scheduler.RunOnce(t.Context(), c); err != nil {

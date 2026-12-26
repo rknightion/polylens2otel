@@ -2,6 +2,7 @@ package selfobs
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -30,7 +31,7 @@ func TestRegisterBuildInfoCollector(t *testing.T) {
 	}
 
 	recorder := telemetrytest.New()
-	if err := collector.NewScheduler(recorder.Emitter()).RunOnce(context.Background(), entry); err != nil {
+	if err := collector.NewScheduler(recorder.Emitter(), slog.Default()).RunOnce(context.Background(), entry); err != nil {
 		t.Fatalf("run self-observability collector: %v", err)
 	}
 	attrs := map[string]string{

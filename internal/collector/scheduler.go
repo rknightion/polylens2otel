@@ -20,8 +20,8 @@ type Scheduler struct {
 	logger  *slog.Logger
 }
 
-func NewScheduler(e telemetry.Emitter) *Scheduler {
-	return &Scheduler{emitter: e, logger: slog.Default()}
+func NewScheduler(e telemetry.Emitter, logger *slog.Logger) *Scheduler {
+	return &Scheduler{emitter: e, logger: logger}
 }
 func (s *Scheduler) Run(ctx context.Context, r *Registry) error {
 	var wg sync.WaitGroup
