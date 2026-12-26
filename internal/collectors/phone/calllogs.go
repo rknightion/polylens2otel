@@ -53,7 +53,7 @@ func (c *callLogsCollector) Interval() time.Duration { return c.interval }
 
 func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
 	targets := c.targets.snapshot()
-	return collectTargets(ctx, len(targets), func(i int) error {
+	return collectTargets(ctx, targets, func(i int) error {
 		target := targets[i]
 		if probe(ctx, emitter, callLogsID, target) != phoneclient.StateOK {
 			return nil

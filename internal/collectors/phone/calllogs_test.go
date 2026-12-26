@@ -82,12 +82,14 @@ func TestCallLogsCheckpointPreventsRestartReplay(t *testing.T) {
 		API:      callLogAPI(loadCallLogsFixture(t, "wave3_deskie_call_logs.json")),
 		StateDir: t.TempDir(),
 	}
+	duplicate := target
+	duplicate.API = callLogAPI(loadCallLogsFixture(t, "wave3_deskie_call_logs.json"))
 	recorder := telemetrytest.New()
-	if err := NewCallLogs([]Target{target}).Collect(context.Background(), recorder.Emitter()); err != nil {
+	if err := NewCallLogs([]Target{target, duplicate}).Collect(context.Background(), recorder.Emitter()); err != nil {
 		t.Fatalf("first collect call logs: %v", err)
 	}
 	if got := len(recorder.Logs()); got != 5 {
-		t.Fatalf("first logs = %d, want 5", got)
+		t.Fatalf("first logs = %d, want 5 without replay from the duplicate target", got)
 	}
 	if err := NewCallLogs([]Target{target}).Collect(context.Background(), recorder.Emitter()); err != nil {
 		t.Fatalf("second collect call logs: %v", err)

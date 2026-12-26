@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/rknightion/polylens2otel/internal/collector"
@@ -97,21 +98,53 @@ type readFailure struct {
 func (e readFailure) Error() string { return "phone " + e.operation + " read failed" }
 func (e readFailure) Unwrap() error { return e.cause }
 
-// Only handset reads are independent. Validation, emission and checkpoint
-// failures still stop the run, without discarding earlier read errors.
-func collectTargets(ctx context.Context, count int, collect func(int) error) error {
-	var failures []error
-	for i := 0; i < count && ctx.Err() == nil; i++ {
-		if err := collect(i); err != nil {
-			failures = append(failures, err)
-			if !errors.As(err, &readFailure{}) {
-				break
+const concurrentPolls = 4
+
+// One handset's failure does not prevent other handsets from being polled.
+// Group duplicate identities so their packet deltas and watermarks stay serial.
+func collectTargets(ctx context.Context, targets []Target, collect func(int) error) error {
+	groupIndex := make(map[targetKey]int, len(targets))
+	var groups [][]int
+	for i, target := range targets {
+		key := target.key()
+		g, ok := groupIndex[key]
+		if !ok {
+			g = len(groups)
+			groupIndex[key] = g
+			groups = append(groups, nil)
+		}
+		groups[g] = append(groups[g], i)
+	}
+	jobs := make(chan []int, len(groups))
+	for _, group := range groups {
+		jobs <- group
+	}
+	close(jobs)
+
+	var wg sync.WaitGroup
+	failures := make([]error, len(targets)+1)
+	panics := make([]any, min(concurrentPolls, len(groups)))
+	for i := range panics {
+		wg.Go(func() {
+			// Preserve the scheduler's panic recovery across the worker boundary.
+			defer func() { panics[i] = recover() }()
+			for group := range jobs {
+				for _, index := range group {
+					if ctx.Err() != nil {
+						return
+					}
+					failures[index] = collect(index)
+				}
 			}
+		})
+	}
+	wg.Wait()
+	for _, value := range panics {
+		if value != nil {
+			panic(value)
 		}
 	}
-	if err := ctx.Err(); err != nil {
-		failures = append(failures, err)
-	}
+	failures[len(targets)] = ctx.Err()
 	return errors.Join(failures...)
 }
 
@@ -143,7 +176,7 @@ func (c *statusCollector) Collect(ctx context.Context, emitter telemetry.Emitter
 		}
 	}
 	c.packets = packets
-	return collectTargets(ctx, len(targets), func(i int) error {
+	return collectTargets(ctx, targets, func(i int) error {
 		target := targets[i]
 		state := probe(ctx, emitter, StatusID, target)
 		if ctx.Err() != nil {
@@ -209,7 +242,7 @@ func (linesCollector) ID() string                { return LinesID }
 func (c linesCollector) Interval() time.Duration { return c.interval }
 func (c linesCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
 	targets := c.targets.snapshot()
-	return collectTargets(ctx, len(targets), func(i int) error {
+	return collectTargets(ctx, targets, func(i int) error {
 		target := targets[i]
 		if probe(ctx, emitter, LinesID, target) != phoneclient.StateOK {
 			return nil
@@ -278,7 +311,7 @@ func (configCollector) ID() string                { return ConfigID }
 func (c configCollector) Interval() time.Duration { return c.interval }
 func (c configCollector) Collect(ctx context.Context, emitter telemetry.Emitter) error {
 	targets := c.targets.snapshot()
-	return collectTargets(ctx, len(targets), func(i int) error {
+	return collectTargets(ctx, targets, func(i int) error {
 		target := targets[i]
 		if probe(ctx, emitter, ConfigID, target) != phoneclient.StateOK {
 			return nil
