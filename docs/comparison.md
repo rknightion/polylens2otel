@@ -7,7 +7,7 @@ reader: operator
 
 ## Call quality
 
-There is no supported call-quality telemetry in this stack. Poly Lens and the phone management API do not provide MOS, jitter, packet loss, latency, codec or per-call duration. `polylens2otel` does not invent placeholder metrics for them.
+There is no supported call-quality telemetry in this stack. Poly Lens and the phone management API do not provide MOS, jitter, packet loss, latency or codec. `polylens2otel` does not invent placeholder metrics for them. Call-record logs include duration; see [Signals](signals.md#call-record-logs).
 
 ## Syslog
 
