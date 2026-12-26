@@ -15,6 +15,8 @@ The exporter never scans a network. A phone target must come from that device's 
 
 Poly phones use a private issuing CA and are commonly addressed by IP. Chain verification is therefore off by default, with `phone.tls.ca_file` available when the CA is installed. Certificate identity checking is separate and cannot be disabled: the certificate CN must equal the device MAC from Lens before Digest credentials are sent.
 
+When a phone returns a usable Digest challenge, a management operation sends two requests: one unauthenticated request and one authenticated request. If a management read receives a missing or unusable challenge, the exporter makes one more unauthenticated request and uses its challenge if usable. A probe with no challenge reports `auth_failed` without that refresh.
+
 ## Credentials
 
 Keep secrets in environment injection or a protected environment file. Don't put them in YAML, Helm `--set` flags, shell history or repository fixtures.

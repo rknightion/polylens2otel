@@ -15,7 +15,7 @@ TLS succeeded and the certificate matched, but an unauthenticated management req
 
 ## `auth_failed`
 
-The phone was reached and identified, but HTTP Digest authentication returned 401. Check the `Polycom` username and the environment-supplied password.
+The phone was reached and identified, but the probe received a 401 without a challenge or the Digest request returned 401. Check the configured username and password, including any [policy-derived password](configuration.md#policy-passwords).
 
 ## `unreachable`
 
