@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rknightion/polylens2otel/internal/backoff"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
 	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
@@ -97,7 +98,7 @@ func New(cfg Config) (*Client, error) {
 	// 3xx response is an API error. Copy to leave the caller's client unchanged.
 	own := *hc
 	own.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &Client{cfg: cfg, hc: &own, now: time.Now, sleep: sleepContext}, nil
+	return &Client{cfg: cfg, hc: &own, now: time.Now, sleep: backoff.Sleep}, nil
 }
 
 // Query runs a hand-written read-only GraphQL document. Any mutation document is
@@ -211,7 +212,8 @@ func (c *Client) do(ctx context.Context, endpoint string, body []byte, bearer st
 		if attempt == c.cfg.MaxAttempts || !retryable(err) {
 			break
 		}
-		if err := c.sleep(ctx, c.backoff(attempt)); err != nil {
+		delay := backoff.Exponential(c.cfg.MinBackoff, c.cfg.MaxBackoff, attempt)
+		if err := c.sleep(ctx, delay); err != nil {
 			return nil, err
 		}
 	}
@@ -239,29 +241,4 @@ func (c *Client) redact(body, bearer string) string {
 		body = strings.ReplaceAll(body, bearer, "[redacted]")
 	}
 	return body
-}
-
-func (c *Client) backoff(attempt int) time.Duration {
-	d := c.cfg.MinBackoff
-	for range attempt - 1 {
-		if d >= c.cfg.MaxBackoff/2 {
-			return c.cfg.MaxBackoff
-		}
-		d *= 2
-	}
-	if d > c.cfg.MaxBackoff {
-		return c.cfg.MaxBackoff
-	}
-	return d
-}
-
-func sleepContext(ctx context.Context, d time.Duration) error {
-	timer := time.NewTimer(d)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
 }
