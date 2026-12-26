@@ -2,6 +2,7 @@ package collector
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -19,7 +20,7 @@ func (panicCollector) Collect(context.Context, telemetry.Emitter) error {
 
 func TestRunOnceRecoversPanicsAndRecordsAvailability(t *testing.T) {
 	r := telemetrytest.New()
-	s := NewScheduler(r.Emitter())
+	s := NewScheduler(r.Emitter(), slog.Default())
 	if err := s.RunOnce(context.Background(), panicCollector{}); err == nil {
 		t.Fatal("panic was not surfaced as an error")
 	}

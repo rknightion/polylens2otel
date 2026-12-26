@@ -228,7 +228,7 @@ func runWithPhoneFactory(ctx context.Context, args []string, stdout, stderr io.W
 		return 1
 	}
 
-	start("collector scheduler", func() error { return collector.NewScheduler(runtimeEmitter).Run(runCtx, registry) })
+	start("collector scheduler", func() error { return collector.NewScheduler(runtimeEmitter, logger).Run(runCtx, registry) })
 	if lens != nil && (runtimeCfg.Phone.Enabled || runtimeCfg.Lens.Stream.Enabled) {
 		start("Lens device discovery", func() error {
 			return refreshDevices(runCtx, &runtimeCfg, lens, runtimeEmitter, logger, devices, liveTargets, resolveTargets)

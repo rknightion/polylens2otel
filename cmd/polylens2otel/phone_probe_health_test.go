@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"maps"
 	"testing"
 
@@ -44,7 +45,7 @@ func TestPhoneProbeErrorsDoNotFailCollection(t *testing.T) {
 	}
 	registry := collector.NewRegistry()
 	phone.Register(collector.Deps{Config: cfg, Registry: registry, Services: map[string]any{phone.ServiceTargets: targets}})
-	scheduler := collector.NewScheduler(emitter)
+	scheduler := collector.NewScheduler(emitter, slog.Default())
 	for _, c := range registry.Entries() {
 		if err := scheduler.RunOnce(t.Context(), c); err != nil {
 			t.Fatalf("%s failed the collection: %v", c.ID(), err)
