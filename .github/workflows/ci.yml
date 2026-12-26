@@ -201,6 +201,10 @@ jobs:
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         with:
           just-version: '1.60.0'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
       - name: Verify generated configuration documentation
         run: just _configdoc-check
       - uses: rknightion/.github/.github/actions/setup-uv@257cc4ef4873e83d71b3f6b764a94ced14d95bc9 # v1.65.1
@@ -208,7 +212,7 @@ jobs:
       - name: Verify dashboards and alert rules
         run: |
           if [[ -d grafana ]]; then
-            just gen-check
+            just _grafana-gen-check
             just _grafana-test
           else
             echo "::notice::Grafana artifacts are owned by pending lane L12; the final exact-SHA gate must execute this check."
