@@ -47,7 +47,8 @@ func TestStatusExportsCumulativePacketCounts(t *testing.T) {
 		{name: "first", packets: [4]string{"100", "40", "7", "0"}, want: [4]float64{100, 40, 7, 0}},
 		{name: "unchanged", packets: [4]string{"100", "40", "7", "0"}, want: [4]float64{100, 40, 7, 0}},
 		{name: "rising", packets: [4]string{"125", "49", "10", "2"}, want: [4]float64{125, 49, 10, 2}},
-		{name: "failed", packets: [4]string{"160", "invalid", "12", "6"}, want: [4]float64{125, 49, 10, 2}, wantErr: "transmitted packet count"},
+		// Device B still exports when validation of device A fails.
+		{name: "failed", packets: [4]string{"160", "invalid", "12", "6"}, want: [4]float64{125, 49, 12, 6}, wantErr: "transmitted packet count"},
 		{name: "recovered", packets: [4]string{"168", "55", "12", "6"}, want: [4]float64{168, 55, 12, 6}},
 		{name: "reset", packets: [4]string{"3", "59", "18", "1"}, want: [4]float64{171, 59, 18, 7}},
 		{name: "after reset", packets: [4]string{"9", "59", "18", "4"}, want: [4]float64{177, 59, 18, 10}},
