@@ -275,7 +275,8 @@ func TestEmitDeviceAppliesDynamicDeviceMetadata(t *testing.T) {
 	current.Store(&DeviceMetadata{Model: "Edge E350", SiteID: "site-1", SiteName: "Home"})
 
 	recorder := telemetrytest.New()
-	stream := New(Config{
+	stream, err := New(Config{
+		URL:     "wss://lens.example/graphql",
 		Emitter: recorder.Emitter(),
 		DeviceMetadata: func(tenantID, deviceID, _ string) (DeviceMetadata, bool) {
 			if tenantID != "tenant-a" || deviceID != "482567139733" {
@@ -284,6 +285,9 @@ func TestEmitDeviceAppliesDynamicDeviceMetadata(t *testing.T) {
 			return *current.Load(), true
 		},
 	})
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
 
 	payload := func(siteID any) map[string]any {
 		return map[string]any{
