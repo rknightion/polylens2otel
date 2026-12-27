@@ -6,7 +6,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rknightion/polylens2otel/badge)](https://scorecard.dev/viewer/?uri=github.com/rknightion/polylens2otel)
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-003f40)](LICENSE)
 
-`polylens2otel` reads Poly Lens cloud (GraphQL and `deviceStream` WebSocket) and Poly Edge desk-phone REST state and exports OpenTelemetry metrics, call-record logs and traces to an OTLP endpoint such as Grafana Cloud or an OpenTelemetry Collector. It runs as a single Go process with no Prometheus scrape endpoint; its only listener is the loopback `/healthz` endpoint (default `127.0.0.1:9464`) for local `-healthcheck` probes.
+`polylens2otel` reads Poly Lens cloud (GraphQL and `deviceStream` WebSocket) and Poly Edge desk-phone REST state and exports OpenTelemetry metrics and call detail record (CDR) logs, plus traces of exporter activity, to an OTLP endpoint such as Grafana Cloud or an OpenTelemetry Collector. It runs as a single Go process with no Prometheus scrape endpoint; its only listener is the loopback `/healthz` endpoint (default `127.0.0.1:9464`) for local `-healthcheck` probes.
 
 The exporter is read-only by construction. Lens GraphQL mutations are rejected before network I/O, and phone access is limited to documented GET endpoints plus the POST-only `config/get` reader after verifying each phone's TLS certificate CN against its Lens MAC address.
 
@@ -23,22 +23,23 @@ flowchart LR
 
 Prebuilt binaries are published on [GitHub Releases](https://github.com/rknightion/polylens2otel/releases), signed multi-arch distroless container images on [GHCR](https://github.com/rknightion/polylens2otel/pkgs/container/polylens2otel) (`ghcr.io/rknightion/polylens2otel`), and the Helm chart as an [OCI package](https://github.com/rknightion/polylens2otel/pkgs/container/charts%2Fpolylens2otel).
 
-Supply non-secret settings in YAML and all credentials through `PL2O_` environment variables (double underscore for nesting):
+For a local run, unpack the release binary into `bin/` or run `just build` from a
+source checkout. Save [config.example.yaml](config.example.yaml) as `config.yaml` in
+the directory containing `bin/`. Set an OTLP endpoint and a writable state directory.
+Supply credentials through `PL2O_` environment variables as shown in
+[Getting started](docs/getting-started.md#build-from-source).
+
+Check the configuration offline, then start the exporter if the check passes.
 
 ```sh
-just build
-cp config.example.yaml config.yaml
+bin/polylens2otel -config config.yaml -check-config
 bin/polylens2otel -config config.yaml
 ```
 
-For container and Kubernetes deployments (all running as UID/GID 65532 with checkpoints persisted under `/var/lib/polylens2otel`):
-
-```sh
-docker compose -f deploy/docker-compose.yaml config
-helm lint charts/polylens2otel
-```
-
-See the [Documentation site](https://m7kni.io/polylens2otel/), [Getting started](docs/getting-started.md) and [Environment variables](docs/env-vars.md) for container `.env` setup, Helm `existingSecret` wiring and the complete generated configuration reference.
+See [Compose setup](docs/getting-started.md#container) for the container's configuration
+mount and environment file. For Kubernetes, follow the [Helm setup](docs/getting-started.md#helm)
+to supply credentials through `existingSecret`. Both run as UID/GID 65532 and persist
+checkpoints under `/var/lib/polylens2otel` by default.
 
 ## What it reports
 
