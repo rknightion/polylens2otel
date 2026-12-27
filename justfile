@@ -56,7 +56,7 @@ cloud-bootstrap: setup
 
     go mod download
     go build -mod=readonly ./...
-    go test -mod=readonly -race -c -o "$scratch/" ./...
+    CGO_ENABLED=1 go test -mod=readonly -race -c -o "$scratch/" ./...
 
 # Format Go and Python source in place.
 [group('check')]
@@ -120,7 +120,7 @@ _grafana-test:
 # Run the complete Go, task-surface, and Grafana test suites.
 [group('check')]
 test filter="": _grafana-test
-    go test -race {{ if filter == "" { "./..." } else { "-run " + filter + " ./..." } }}
+    CGO_ENABLED=1 go test -race {{ if filter == "" { "./..." } else { "-run " + filter + " ./..." } }}
     uv run --locked python -m unittest discover -s scripts -p 'test_*.py' -q
     uv run --locked ast-grep test
 
@@ -217,7 +217,7 @@ deps-update:
 # Produce a race-enabled Go coverage report.
 [group('check')]
 coverage:
-    go test -race -coverprofile=coverage.out ./...
+    CGO_ENABLED=1 go test -race -coverprofile=coverage.out ./...
     go tool cover -func=coverage.out
 
 # GitHub issues and the rknightion Project; maintainers only (needs the tracker tools and credentials)
