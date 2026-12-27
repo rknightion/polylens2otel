@@ -58,7 +58,7 @@ Configuration precedence is defaults, YAML, then `PL2O_` environment variables. 
 | `profiling.pyroscope.application` | `string` | `polylens2otel` | `PL2O_PROFILING__PYROSCOPE__APPLICATION` | No | Optional | Pyroscope application name. |
 | `profiling.pyroscope.basic_auth_password` | `string` | `` | `PL2O_PROFILING__PYROSCOPE__BASIC_AUTH_PASSWORD` | Yes (environment only) | Optional | Pyroscope basic-auth password; supply only through the environment. |
 | `profiling.pyroscope.basic_auth_user` | `string` | `` | `PL2O_PROFILING__PYROSCOPE__BASIC_AUTH_USER` | No | Optional | Pyroscope basic-auth username. |
-| `profiling.pyroscope.endpoint` | `string` | `` | `PL2O_PROFILING__PYROSCOPE__ENDPOINT` | No | Optional | Pyroscope endpoint. Empty leaves profiling endpoint unset. |
+| `profiling.pyroscope.endpoint` | `string` | `` | `PL2O_PROFILING__PYROSCOPE__ENDPOINT` | No | Optional | Pyroscope endpoint; requires https (or http for a loopback host). Empty leaves profiling endpoint unset. |
 | `state.dir` | `string` | `/var/lib/polylens2otel` | `PL2O_STATE__DIR` | No | Required | Directory for durable collector state; required and must be writable by the exporter. |
 
 ## Static phone targets

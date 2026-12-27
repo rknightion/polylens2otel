@@ -96,7 +96,7 @@ otlp:
     # otlp.grafana_cloud.token is secret; set PL2O_OTLP__GRAFANA_CLOUD__TOKEN in the environment.
 profiling:
   pyroscope:
-    # Pyroscope endpoint. Empty leaves profiling endpoint unset.
+    # Pyroscope endpoint; requires https (or http for a loopback host). Empty leaves profiling endpoint unset.
     endpoint: ""
     # Pyroscope application name.
     application: "polylens2otel"
