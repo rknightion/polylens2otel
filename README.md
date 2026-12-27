@@ -3,7 +3,7 @@
 [![Documentation](https://img.shields.io/badge/docs-m7kni.io-003f40)](https://m7kni.io/polylens2otel/)
 [![Release](https://img.shields.io/github/v/release/rknightion/polylens2otel)](https://github.com/rknightion/polylens2otel/releases)
 [![CI](https://github.com/rknightion/polylens2otel/actions/workflows/ci.yml/badge.svg)](https://github.com/rknightion/polylens2otel/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rknightion/polylens2otel/badge)](https://scorecard.dev/viewer/?uri=github.com/rknightion/polylens2otel)
+[![OpenSSF Scorecard](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.scorecard.dev%2Fprojects%2Fgithub.com%2Frknightion%2Fpolylens2otel%2F&query=%24.score&label=OpenSSF%20Scorecard&suffix=%2F10)](https://api.scorecard.dev/projects/github.com/rknightion/polylens2otel/)
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-003f40)](LICENSE)
 
 `polylens2otel` reads Poly Lens cloud (GraphQL and `deviceStream` WebSocket) and Poly Edge desk-phone REST state and exports OpenTelemetry metrics and call detail record (CDR) logs, plus traces of exporter activity, to an OTLP endpoint such as Grafana Cloud or an OpenTelemetry Collector. It runs as a single Go process with no Prometheus scrape endpoint; its only listener is the loopback `/healthz` endpoint (default `127.0.0.1:9464`) for local `-healthcheck` probes.
