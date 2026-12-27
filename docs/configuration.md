@@ -18,6 +18,12 @@ The generated [environment reference](env-vars.md) describes the `PL2O_` keys.
 
 Before upgrading, replace a `state.dir` containing only whitespace with a non-blank writable path. Otherwise, the exporter rejects the configuration at startup.
 
+## Pyroscope profiling
+
+The exporter attempts to start profiling when `profiling.pyroscope.endpoint`, `profiling.pyroscope.basic_auth_user` and the basic-auth password are all set. An empty or whitespace-only endpoint disables profiling.
+
+Before upgrading, change any non-loopback Pyroscope endpoint to an HTTPS URL and remove any userinfo, query string or fragment. HTTP is accepted only for loopback hosts. The URL must have a host and no surrounding whitespace; a path is allowed. Otherwise, the exporter rejects the configuration at startup, even if profiling credentials are unset. See the [environment reference](env-vars.md) for the settings.
+
 ## OTLP authentication and TLS
 
 For backends other than Grafana Cloud, leave `otlp.grafana_cloud` unset and pass these OpenTelemetry SDK variables to the exporter process. Keep header values out of YAML and use a TLS endpoint when they carry credentials.
