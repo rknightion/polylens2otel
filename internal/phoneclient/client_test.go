@@ -218,6 +218,73 @@ func TestCertificateMismatchPreventsCredentialTransmission(t *testing.T) {
 	}
 }
 
+func TestNewValidatesBaseURLBeforeConnecting(t *testing.T) {
+	t.Parallel()
+
+	for _, valid := range []string{
+		"https://192.0.2.10",
+		"https://192.0.2.10:8443",
+		"https://127.0.0.1:8443",
+		"https://[2001:db8::1]",
+		"https://[2001:db8::1]:8443",
+		"https://phone.example",
+		"https://phone.example/",
+		"HTTPS://phone.example",
+	} {
+		client, err := New(Config{BaseURL: valid, DeviceMAC: testMAC, Timeout: time.Second})
+		if err != nil {
+			t.Errorf("New(%q) error = %v; want valid client", valid, err)
+			continue
+		}
+		got, err := client.managementURL("device/info")
+		if err != nil {
+			t.Errorf("New(%q).managementURL() error = %v", valid, err)
+			continue
+		}
+		if !strings.HasPrefix(got.String(), "https://") || !strings.HasSuffix(got.String(), "/api/v1/mgmt/device/info") {
+			t.Errorf("New(%q).managementURL() = %q, want https://.../api/v1/mgmt/device/info", valid, got.String())
+		}
+	}
+
+	for _, invalid := range []string{
+		"",
+		"   ",
+		"192.0.2.10",
+		"http://192.0.2.10",
+		"ftp://192.0.2.10",
+		"file:///etc/passwd",
+		"https://user@192.0.2.10",
+		"https://192.0.2.10@phone.example",
+		"https://192.0.2.10/extra",
+		"https://192.0.2.10?x=1",
+		"https://192.0.2.10?",
+		"https://192.0.2.10#frag",
+		"https://192.0.2.10#",
+		"https://:443",
+		"https://192.0.2.10:",
+		"https://192.0.2.10:0",
+		"https://192.0.2.10:65536",
+		"https://999.999.999.999",
+		"https://-bad.example",
+		"https://bad_host.example",
+		"https://[192.0.2.10]",
+		"https://[::1]:",
+		"https://0.0.0.0",
+		"https://[::]",
+		"https://169.254.169.254",
+		"https://[::ffff:169.254.169.254]",
+		"https://224.0.0.1",
+		"https://255.255.255.255",
+		"https://[fe80::1]",
+		"https://192.0.2.10\r\n",
+		"https://phone.example /a",
+	} {
+		if _, err := New(Config{BaseURL: invalid, DeviceMAC: testMAC, Timeout: time.Second}); err == nil {
+			t.Errorf("New(%q) succeeded; want error", invalid)
+		}
+	}
+}
+
 func newTestClient(baseURL, mac string) *Client {
 	testClient, err := New(Config{BaseURL: baseURL, DeviceMAC: mac, Username: "Polycom", Password: "test-password", Timeout: time.Second})
 	if err != nil {
