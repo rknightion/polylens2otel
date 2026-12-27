@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -20,9 +21,15 @@ import (
 	"testing"
 	"time"
 
+	lognoop "go.opentelemetry.io/otel/log/noop"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
+	tracenoop "go.opentelemetry.io/otel/trace/noop"
+
 	"github.com/rknightion/polylens2otel/internal/lensclient"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
 	"github.com/rknightion/polylens2otel/internal/phonetarget"
+	"github.com/rknightion/polylens2otel/internal/telemetry"
 	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 	"github.com/rknightion/polylens2otel/internal/telemetrytest"
 )
@@ -56,6 +63,123 @@ func TestStaticTargetOverridesLensInternalIP(t *testing.T) {
 	if len(targets) != 1 || targets[0].Address != "192.0.2.175" {
 		t.Fatalf("targets = %#v, want the static target", targets)
 	}
+}
+
+func TestPhoneHTTPDeviceMetricIdentity(t *testing.T) {
+	for _, fixture := range []struct {
+		name string
+		site *lensclient.Site
+	}{
+		{name: "with_site", site: &lensclient.Site{Name: "Test site"}},
+		{name: "without_site"},
+	} {
+		t.Run(fixture.name, func(t *testing.T) {
+			ctx := t.Context()
+			device := lensclient.Device{
+				TenantID: "test-tenant", ID: "test-handset", Name: "Test handset",
+				MACAddress: "02:00:00:00:00:01", HardwareModel: "Test model", Site: fixture.site,
+			}
+			identity := telemetry.Device{
+				ID: device.ID, Name: device.Name, MAC: device.MACAddress, Model: device.HardwareModel,
+			}
+			want := map[string]string{
+				string(semconv.TenantIDKey):    device.TenantID,
+				string(semconv.DeviceIDKey):    identity.ID,
+				string(semconv.DeviceNameKey):  identity.Name,
+				string(semconv.DeviceMACKey):   identity.MAC,
+				string(semconv.DeviceModelKey): identity.Model,
+				string(semconv.SourceKey):      "phone",
+			}
+			if fixture.site != nil {
+				identity.Site = fixture.site.Name
+				want[string(semconv.SiteNameKey)] = fixture.site.Name
+			}
+
+			reader := sdkmetric.NewManualReader()
+			provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+			t.Cleanup(func() {
+				if err := provider.Shutdown(context.Background()); err != nil {
+					t.Errorf("shutdown meter provider: %v", err)
+				}
+			})
+			production := telemetry.NewEmitter(provider.Meter("test"), lognoop.NewLoggerProvider().Logger("test"), tracenoop.NewTracerProvider().Tracer("test"))
+			recorder := telemetrytest.New()
+			const reference = "test.device.identity"
+			for _, emitter := range []telemetry.Emitter{production, recorder.Emitter()} {
+				if err := emitter.WithTenant(device.TenantID).WithDevice(identity).Gauge(ctx, reference, 1,
+					telemetry.Attr{Key: string(semconv.SourceKey), Value: "phone"}); err != nil {
+					t.Fatal(err)
+				}
+				resolver, err := phonetarget.New(phonetarget.Config{
+					HTTPEmitter: emitter,
+					NewClient: func(cfg phoneclient.Config) (phonetarget.API, error) {
+						request, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.BaseURL, nil)
+						if err != nil {
+							return nil, err
+						}
+						transport := telemetry.InstrumentHTTPTransport(okPhoneTransport{}, cfg.Emitter, "phone")
+						_, err = transport.RoundTrip(request)
+						return stubPhone{state: phoneclient.StateOK}, err
+					},
+				}, nil, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, address := range []string{"192.0.2.10", "192.0.2.11"} {
+					device.InternalIP = address
+					if _, err := resolver.Resolve(ctx, []lensclient.Device{device}); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+
+			metrics := recorder.Metrics()
+			const duration = semconv.HTTPClientRequestDurationName
+			counts := map[string]int{}
+			for _, metric := range metrics {
+				counts[metric.Name]++
+				if !maps.Equal(metric.Attrs, want) {
+					t.Errorf("recorder %s attributes = %v, want %v", metric.Name, metric.Attrs, want)
+				}
+			}
+			if !maps.Equal(counts, map[string]int{reference: 1, duration: 2}) {
+				t.Errorf("recorder metric counts = %v, want one reference and two HTTP samples", counts)
+			}
+
+			var collected metricdata.ResourceMetrics
+			if err := reader.Collect(ctx, &collected); err != nil {
+				t.Fatal(err)
+			}
+			counts = map[string]int{}
+			for _, scope := range collected.ScopeMetrics {
+				for _, metric := range scope.Metrics {
+					gauge, ok := metric.Data.(metricdata.Gauge[float64])
+					if !ok {
+						t.Fatalf("production %s data = %T, want float64 gauge", metric.Name, metric.Data)
+					}
+					for _, point := range gauge.DataPoints {
+						counts[metric.Name]++
+						got := map[string]string{}
+						for _, attr := range point.Attributes.ToSlice() {
+							got[string(attr.Key)] = attr.Value.AsString()
+						}
+						if !maps.Equal(got, want) {
+							t.Errorf("production %s attributes = %v, want %v", metric.Name, got, want)
+						}
+					}
+				}
+			}
+			if !maps.Equal(counts, map[string]int{reference: 1, duration: 1}) {
+				t.Errorf("production series counts = %v, want one reference and one HTTP series after address change", counts)
+			}
+		})
+	}
+}
+
+type okPhoneTransport struct{}
+
+func (okPhoneTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
 }
 
 func TestCertificateCNMismatchIsUnexpectedBeforeCredential(t *testing.T) {
