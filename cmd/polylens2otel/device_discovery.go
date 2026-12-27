@@ -44,12 +44,15 @@ func refreshDevices(ctx context.Context, cfg *config.Config, lens *lensclient.Cl
 			ids = append(ids, device.ID)
 		}
 		slices.Sort(ids)
-		stream := lensstream.New(lensstream.Config{
+		stream, err := lensstream.New(lensstream.Config{
 			URL: cfg.Lens.WebSocketURL, TokenSource: lens.AccessToken, DeviceIDs: slices.Compact(ids),
 			DeviceMetadata: streamMetadata.Lookup,
 			AckTimeout:     cfg.Lens.Stream.AckTimeout, MinBackoff: cfg.Lens.Stream.MinBackoff,
 			MaxBackoff: cfg.Lens.Stream.MaxBackoff, Emitter: emitter,
 		})
+		if err != nil {
+			return err
+		}
 		streamCtx, cancel := context.WithCancel(ctx)
 		done := make(chan error, 1)
 		stopStream, streamDone = cancel, done

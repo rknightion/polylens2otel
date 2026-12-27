@@ -7,11 +7,11 @@ log:
   # Application log encoding.
   format: "json"
 lens:
-  # OAuth token endpoint for Poly Lens.
+  # OAuth token endpoint for Poly Lens; requires https (or http for a loopback host).
   token_url: "https://login.lens.poly.com/oauth/token"
-  # Poly Lens GraphQL endpoint.
+  # Poly Lens GraphQL endpoint; requires https (or http for a loopback host).
   graphql_url: "https://api.silica-prod01.io.lens.poly.com/graphql"
-  # Poly Lens GraphQL WebSocket endpoint for deviceStream.
+  # Poly Lens GraphQL WebSocket endpoint for deviceStream; requires wss (or ws for a loopback host).
   websocket_url: "wss://api.silica-prod01.io.lens.poly.com/graphql"
   # OAuth client identifier; omit with lens.client_secret for static phone-only collection.
   client_id: ""
