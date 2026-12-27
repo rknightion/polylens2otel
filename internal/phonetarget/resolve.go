@@ -163,7 +163,7 @@ func (r *Resolver) resolve(ctx context.Context, device lensclient.Device) (Targe
 		Password:  password.reveal(),
 		Timeout:   r.cfg.Timeout,
 		TLS:       r.cfg.TLS,
-		Emitter:   r.httpEmitter(device, address),
+		Emitter:   r.httpEmitter(device),
 	})
 	if err != nil {
 		return Target{}, err
@@ -177,7 +177,7 @@ func (r *Resolver) resolve(ctx context.Context, device lensclient.Device) (Targe
 	return Target{Device: device, Address: address, API: client}, nil
 }
 
-func (r *Resolver) httpEmitter(device lensclient.Device, address string) telemetry.Emitter {
+func (r *Resolver) httpEmitter(device lensclient.Device) telemetry.Emitter {
 	emitter := r.cfg.HTTPEmitter
 	if emitter == nil {
 		return nil
@@ -185,10 +185,7 @@ func (r *Resolver) httpEmitter(device lensclient.Device, address string) telemet
 	if device.TenantID != "" {
 		emitter = emitter.WithTenant(device.TenantID)
 	}
-	return emitter.WithDevice(telemetry.Device{
-		ID: device.ID, Name: device.Name, MAC: device.MACAddress,
-		Model: device.HardwareModel, IP: address,
-	})
+	return emitter.WithDevice(device.TelemetryDevice())
 }
 
 func (r *Resolver) emitUnexpected(ctx context.Context, deviceID string) error {

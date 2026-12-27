@@ -46,9 +46,6 @@ func (c networkInfoCollector) Collect(ctx context.Context, emitter telemetry.Emi
 			return readFailure{"network info", err}
 		}
 
-		// Network-info payloads include the phone's address. It is deliberately
-		// omitted from metric labels to avoid exposing a host identifier.
-		target.Device.IP = ""
 		return emitGauge(ctx, targetEmitter(emitter, target), semconv.PolyphoneNetworkInfoName, 1,
 			telemetry.Attr{Key: string(semconv.DHCPEnabledKey), Value: info.DHCP},
 			telemetry.Attr{Key: string(semconv.DHCPServerKey), Value: info.DHCPServer},

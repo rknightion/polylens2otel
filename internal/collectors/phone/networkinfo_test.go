@@ -43,7 +43,7 @@ func TestNetworkInfoEmitsGaugeForEachDeviceFixture(t *testing.T) {
 			t.Parallel()
 			recorder := telemetrytest.New()
 			collector := NewNetworkInfo([]Target{{
-				Device: telemetry.Device{ID: tc.name, Name: tc.name, IP: "203.0.113.9"},
+				Device: telemetry.Device{ID: tc.name, Name: tc.name},
 				API:    &fakeAPI{state: phoneclient.StateOK, networkInfo: tc.info},
 			}})
 			if collector == nil {

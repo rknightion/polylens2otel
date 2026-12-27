@@ -600,12 +600,15 @@ func TestResolvePhoneTargetsIsolatesInvalidLensAddress(t *testing.T) {
 	}
 
 	targets, err := resolvePhoneTargetsWithFactory(context.Background(), &cfg, nil, emitter, logger, devices, func(got phoneclient.Config) (phonetarget.API, error) {
+		if got.BaseURL != "https://192.0.2.20" {
+			t.Errorf("contacted %q, want the valid device address", got.BaseURL)
+		}
 		return staticPhoneAPI{}, nil
 	})
 	if err != nil {
 		t.Fatalf("resolvePhoneTargetsWithFactory() error = %v; want invalid Lens device isolated", err)
 	}
-	if len(targets) != 1 || targets[0].Device.ID != "good-device" || targets[0].Device.IP != "192.0.2.20" {
+	if len(targets) != 1 || targets[0].Device.ID != "good-device" {
 		t.Fatalf("targets = %#v, want single valid target good-device", targets)
 	}
 	if !strings.Contains(logBuf.String(), `"device_id":"bad-device"`) {

@@ -69,19 +69,7 @@ func (r *Recorder) WithTenant(id string) telemetry.Emitter {
 }
 func (r *Recorder) WithDevice(d telemetry.Device) telemetry.Emitter {
 	c := *r
-	c.base = append([]telemetry.Attr(nil), r.base...)
-	for _, a := range []telemetry.Attr{
-		{Key: string(semconv.DeviceIDKey), Value: d.ID},
-		{Key: string(semconv.DeviceNameKey), Value: d.Name},
-		{Key: string(semconv.DeviceMACKey), Value: d.MAC},
-		{Key: string(semconv.DeviceModelKey), Value: d.Model},
-		{Key: string(semconv.SiteNameKey), Value: d.Site},
-		{Key: string(semconv.NetHostIPKey), Value: d.IP},
-	} {
-		if a.Value != "" {
-			c.base = append(c.base, a)
-		}
-	}
+	c.base = append(append([]telemetry.Attr(nil), r.base...), d.Attrs()...)
 	return &c
 }
 func (r *Recorder) Metrics() []Metric {

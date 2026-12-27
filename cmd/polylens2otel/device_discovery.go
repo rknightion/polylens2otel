@@ -129,7 +129,7 @@ func discoveryInventory(devices []lensclient.Device) map[deviceRoute]discoveredD
 			siteID = d.Site.ID
 		}
 		inventory[deviceRoute{d.TenantID, d.ID, address}] = discoveredDevice{
-			device: phoneDevice(d, address),
+			device: d.TelemetryDevice(),
 			siteID: siteID,
 		}
 	}

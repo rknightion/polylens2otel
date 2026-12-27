@@ -3,6 +3,8 @@ package lensclient
 import (
 	"context"
 	"errors"
+
+	"github.com/rknightion/polylens2otel/internal/telemetry"
 )
 
 // Tenant is a Poly Lens tenant.
@@ -29,6 +31,17 @@ type Device struct {
 	HardwareRevision      string `json:"hardwareRevision"`
 	Site                  *Site  `json:"site"`
 	Room                  *Site  `json:"room"`
+}
+
+// TelemetryDevice returns the device identity carried by telemetry from Lens inventory.
+func (d Device) TelemetryDevice() telemetry.Device {
+	site := ""
+	if d.Site != nil {
+		site = d.Site.Name
+	}
+	return telemetry.Device{
+		ID: d.ID, Name: d.Name, MAC: d.MACAddress, Model: d.HardwareModel, Site: site,
+	}
 }
 
 type Site struct {
