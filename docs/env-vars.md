@@ -25,7 +25,7 @@ Configuration precedence is defaults, YAML, then `PL2O_` environment variables. 
 | `health.listen` | `string` | `127.0.0.1:9464` | `PL2O_HEALTH__LISTEN` | No | Optional | Loopback host:port for the HTTP /healthz endpoint. |
 | `lens.client_id` | `string` | `` | `PL2O_LENS__CLIENT_ID` | No | Required together for Lens collection | OAuth client identifier; omit with lens.client_secret for static phone-only collection. |
 | `lens.client_secret` | `string` | `` | `PL2O_LENS__CLIENT_SECRET` | Yes (environment only) | Required together for Lens collection | OAuth client secret; supply only through the environment, or omit with lens.client_id for static phone-only collection. |
-| `lens.graphql_url` | `string` | `https://api.silica-prod01.io.lens.poly.com/graphql` | `PL2O_LENS__GRAPHQL_URL` | No | Optional | Poly Lens GraphQL endpoint. |
+| `lens.graphql_url` | `string` | `https://api.silica-prod01.io.lens.poly.com/graphql` | `PL2O_LENS__GRAPHQL_URL` | No | Optional | Poly Lens GraphQL endpoint; requires https (or http for a loopback host). |
 | `lens.page_size` | `int` | `10` | `PL2O_LENS__PAGE_SIZE` | No | Optional | Lens page size; validation permits 1 through 5000. Keep the value stable across follow-up pages. |
 | `lens.request_timeout` | `duration` | `30s` | `PL2O_LENS__REQUEST_TIMEOUT` | No | Optional | Timeout for an individual Lens request. |
 | `lens.retry.max_attempts` | `int` | `4` | `PL2O_LENS__RETRY__MAX_ATTEMPTS` | No | Optional | Maximum Lens request attempts, including the first attempt. |
@@ -36,8 +36,8 @@ Configuration precedence is defaults, YAML, then `PL2O_` environment variables. 
 | `lens.stream.max_backoff` | `duration` | `1m0s` | `PL2O_LENS__STREAM__MAX_BACKOFF` | No | Optional | Maximum deviceStream reconnect backoff. |
 | `lens.stream.min_backoff` | `duration` | `1s` | `PL2O_LENS__STREAM__MIN_BACKOFF` | No | Optional | Initial deviceStream reconnect backoff. |
 | `lens.tenants` | `[]string` | `[]` | `PL2O_LENS__TENANTS` | No | Optional | Lens tenant IDs to collect. An empty list discovers tenants through the read-only tenants query. |
-| `lens.token_url` | `string` | `https://login.lens.poly.com/oauth/token` | `PL2O_LENS__TOKEN_URL` | No | Optional | OAuth token endpoint for Poly Lens. |
-| `lens.websocket_url` | `string` | `wss://api.silica-prod01.io.lens.poly.com/graphql` | `PL2O_LENS__WEBSOCKET_URL` | No | Optional | Poly Lens GraphQL WebSocket endpoint for deviceStream. |
+| `lens.token_url` | `string` | `https://login.lens.poly.com/oauth/token` | `PL2O_LENS__TOKEN_URL` | No | Optional | OAuth token endpoint for Poly Lens; requires https (or http for a loopback host). |
+| `lens.websocket_url` | `string` | `wss://api.silica-prod01.io.lens.poly.com/graphql` | `PL2O_LENS__WEBSOCKET_URL` | No | Optional | Poly Lens GraphQL WebSocket endpoint for deviceStream; requires wss (or ws for a loopback host). |
 | `log.format` | `string` | `json` | `PL2O_LOG__FORMAT` | No | Optional | Application log encoding. |
 | `log.level` | `string` | `info` | `PL2O_LOG__LEVEL` | No | Optional | Application log level. |
 | `otlp.endpoint` | `string` | `` | `PL2O_OTLP__ENDPOINT` | No | Required | OTLP collector endpoint. |

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -22,7 +23,10 @@ func TestHandshakeRedirectIsNotFollowed(t *testing.T) {
 	}))
 	defer server.Close()
 
-	stream := New(Config{URL: server.URL, Token: "test-token", DeviceIDs: []string{"device"}, AckTimeout: time.Second, Emitter: telemetrytest.New()})
+	stream, err := New(Config{URL: "ws" + strings.TrimPrefix(server.URL, "http"), Token: "test-token", DeviceIDs: []string{"device"}, AckTimeout: time.Second, Emitter: telemetrytest.New()})
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := stream.session(ctx); err == nil {

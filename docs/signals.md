@@ -21,6 +21,8 @@ See the generated [telemetry reference](telemetry.md) for the complete OTLP metr
 
 Each firmware poll makes one latest-version lookup per product ID and reuses the result for devices with that product ID. A lookup can retry. If it fails, the poll stops, so later devices do not receive an updated `polylens.device.firmware_current` value in that run.
 
+After a successful active-call poll, a previously observed state is set to zero when it has no calls, when the device disappears, or when its series attributes change. States never observed by the running exporter have no initial zero.
+
 ## Phone metrics
 
 | OTLP name | Prometheus name | Meaning |
@@ -38,13 +40,17 @@ The packet counter adds the change in each phone's RX and TX totals on each poll
 
 ## Metric series identity
 
-The shared device portion of metric-series identity uses only stable attributes:
+The shared device portion of metric-series identity uses these attributes:
 `tenant.id`, `device.id`, `device.name`, `device.mac`, `device.model`, and
 `site.name` when available. Each metric can additionally have its documented
 dimensions, such as `state` for `polyphone.api_state`. `net.host.ip` is
 deliberately excluded: a device address can change, and it must not create a
 new metric series. Consumers should treat this as the public metric identity
 contract and must not group, alert, or join device metric series by IP address.
+
+Streamed device updates use the polled inventory's hardware model and available site name. Metadata changes are picked up without restarting the WebSocket; a changed attribute creates a different metric series. If a stream update has no site ID, it has no `site.name`. If no inventory entry matches the device, the stream uses its product ID as `device.model`.
+
+If your queries filter streamed `device.model` by product ID, update them to use the inventory hardware model. Otherwise, they can miss streamed updates.
 
 ## Self-observability
 
@@ -81,7 +87,7 @@ histogram records every run; use its sum and count to calculate a mean instead o
 | `polylens2otel.collector.duration` (gauge) | `io.m7kni.exporter.collector.duration` (histogram) | `polylens2otel_collector_duration` | `io_m7kni_exporter_collector_duration_seconds_bucket`, `_sum`, `_count` |
 | attribute `collector.id` | attribute `io.m7kni.exporter.collector.name` | label `collector_id` | label `io_m7kni_exporter_collector_name` |
 
-The persisted call-record watermarks are unchanged, so an upgrade does not replay calls.
+Existing call-record checkpoints are retained across an upgrade; see [Call-record logs](#call-record-logs).
 
 ## Grafana dashboard
 
@@ -133,6 +139,8 @@ that IANA timezone, including its daylight-saving rules, before emitting the
 event timestamp. A missing, unsupported, or invalid timezone fails the
 collector rather than emitting a guessed timestamp.
 
-Both Lens CDR and phone call-log checkpoints keep a monotonic floor behind the latest emitted start time together with a bounded set of emitted deduplication keys at or after that floor. Late-completing calls that started within the lookback window are emitted once regardless of poll order or direction, while older rows before the floor are ignored and existing pre-window checkpoints load without replaying earlier calls.
+Both Lens CDR and phone call-log checkpoints keep a monotonic floor and emitted deduplication keys. The floor is normally 72 hours behind the latest emitted start time, not the current time. Each checkpoint retains at most 4096 keys; reaching the cap can advance the floor further. Unseen records at or after the saved floor are eligible regardless of poll order or direction; records before it are ignored, even if they arrive late. A successful checkpoint prevents retained records from being replayed.
+
+An existing checkpoint without a floor starts with its floor at the saved latest start time. Earlier records are ignored after upgrading, even when they are less than 72 hours old. Keep the state directory across the upgrade to avoid replaying previously collected records.
 
 Rows without parseable event timestamps are dropped. Duration is computed from `startTime` and `endTime`; deduplication uses `deviceId + startTime` because Lens returns a null CDR ID.

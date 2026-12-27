@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -60,7 +61,7 @@ func TestRunNamedSubscriptionEmitsDeviceAndSelfObservation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- New(Config{URL: server.URL, TokenSource: func(context.Context) (string, error) {
+		done <- mustNewStream(t, Config{URL: wsURL(server), TokenSource: func(context.Context) (string, error) {
 			tokenCalls.Add(1)
 			return "test-token", nil
 		}, DeviceIDs: []string{"1", "2"}, AckTimeout: 100 * time.Millisecond, MinBackoff: time.Millisecond, MaxBackoff: 5 * time.Millisecond, Emitter: recorder.Emitter()}).Run(ctx)
@@ -122,7 +123,7 @@ func TestRunReconnectsAfterConnectionCloses(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- New(Config{URL: server.URL, Token: "test-token", DeviceIDs: []string{"1"}, AckTimeout: 20 * time.Millisecond, MinBackoff: time.Millisecond, MaxBackoff: 2 * time.Millisecond, Emitter: recorder.Emitter()}).Run(ctx)
+		done <- mustNewStream(t, Config{URL: wsURL(server), Token: "test-token", DeviceIDs: []string{"1"}, AckTimeout: 20 * time.Millisecond, MinBackoff: time.Millisecond, MaxBackoff: 2 * time.Millisecond, Emitter: recorder.Emitter()}).Run(ctx)
 	}()
 	select {
 	case <-secondSubscribed:
@@ -165,7 +166,7 @@ func TestRunReconnectsReturnsNilWhenCancelledDuringReconnectEmission(t *testing.
 	}
 	done := make(chan error, 1)
 	go func() {
-		done <- New(Config{URL: server.URL, Token: "test-token", DeviceIDs: []string{"1"}, AckTimeout: 20 * time.Millisecond, MinBackoff: time.Millisecond, MaxBackoff: 2 * time.Millisecond, Emitter: emitter}).Run(ctx)
+		done <- mustNewStream(t, Config{URL: wsURL(server), Token: "test-token", DeviceIDs: []string{"1"}, AckTimeout: 20 * time.Millisecond, MinBackoff: time.Millisecond, MaxBackoff: 2 * time.Millisecond, Emitter: emitter}).Run(ctx)
 	}()
 
 	select {
@@ -198,7 +199,7 @@ func TestRunReconnectsWhenAckTimesOut(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- New(Config{URL: server.URL, Token: "test-token", DeviceIDs: []string{"1"}, AckTimeout: 5 * time.Millisecond, MinBackoff: time.Millisecond, MaxBackoff: 2 * time.Millisecond, Emitter: recorder.Emitter()}).Run(ctx)
+		done <- mustNewStream(t, Config{URL: wsURL(server), Token: "test-token", DeviceIDs: []string{"1"}, AckTimeout: 5 * time.Millisecond, MinBackoff: time.Millisecond, MaxBackoff: 2 * time.Millisecond, Emitter: recorder.Emitter()}).Run(ctx)
 	}()
 	select {
 	case <-secondInitReceived:
@@ -250,7 +251,7 @@ func TestRunDoesNotTreatMessageSilenceAsFailure(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- New(Config{URL: server.URL, Token: "test-token", DeviceIDs: []string{"1"}, AckTimeout: 10 * time.Millisecond, MinBackoff: time.Millisecond, MaxBackoff: 2 * time.Millisecond, Emitter: telemetrytest.New().Emitter()}).Run(ctx)
+		done <- mustNewStream(t, Config{URL: wsURL(server), Token: "test-token", DeviceIDs: []string{"1"}, AckTimeout: 10 * time.Millisecond, MinBackoff: time.Millisecond, MaxBackoff: 2 * time.Millisecond, Emitter: telemetrytest.New().Emitter()}).Run(ctx)
 	}()
 	select {
 	case <-subscribed:
@@ -274,7 +275,8 @@ func TestEmitDeviceAppliesDynamicDeviceMetadata(t *testing.T) {
 	current.Store(&DeviceMetadata{Model: "Edge E350", SiteID: "site-1", SiteName: "Home"})
 
 	recorder := telemetrytest.New()
-	stream := New(Config{
+	stream, err := New(Config{
+		URL:     "wss://lens.example/graphql",
 		Emitter: recorder.Emitter(),
 		DeviceMetadata: func(tenantID, deviceID, _ string) (DeviceMetadata, bool) {
 			if tenantID != "tenant-a" || deviceID != "482567139733" {
@@ -283,6 +285,9 @@ func TestEmitDeviceAppliesDynamicDeviceMetadata(t *testing.T) {
 			return *current.Load(), true
 		},
 	})
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
 
 	payload := func(siteID any) map[string]any {
 		return map[string]any{
@@ -416,4 +421,75 @@ func readFixture(t *testing.T, path string) []byte {
 		t.Fatalf("read fixture %s: %v", path, err)
 	}
 	return b
+}
+
+func wsURL(server *httptest.Server) string {
+	return "ws" + strings.TrimPrefix(server.URL, "http")
+}
+
+func mustNewStream(t *testing.T, cfg Config) *Stream {
+	t.Helper()
+	stream, err := New(cfg)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	return stream
+}
+
+func TestNewLensEndpointSchemesAcceptsEncryptedAndLoopback(t *testing.T) {
+	t.Parallel()
+
+	valid := []string{
+		"wss://remote.example/graphql",
+		"ws://localhost/graphql",
+		"ws://LOCALHOST:8080/graphql",
+		"ws://127.0.0.1/graphql",
+		"ws://127.0.0.1:8080/graphql",
+		"ws://127.0.0.2:8080/graphql",
+		"ws://[::1]/graphql",
+		"ws://[::1]:8080/graphql",
+	}
+	for _, endpoint := range valid {
+		if _, err := New(Config{URL: endpoint}); err != nil {
+			t.Fatalf("New() rejected valid stream URL %q: %v", endpoint, err)
+		}
+	}
+}
+
+func TestNewLensEndpointSchemesRejectsInvalidEndpoints(t *testing.T) {
+	t.Parallel()
+
+	userInfo := "secretuser" + ":" + "secretpass@"
+	invalid := []string{
+		"ws://" + userInfo + "remote.example/graphql",
+		"ws://localhost.example/graphql",
+		"ws://0.0.0.0:8080/graphql",
+		"http://127.0.0.1:8080/graphql",
+		"https://" + userInfo + "remote.example/graphql",
+		"ftp://" + userInfo + "remote.example/graphql",
+		"remote.example/graphql",
+		"",
+		"   ",
+		"wss:///graphql",
+		"wss://:8443/graphql",
+		"ws://" + userInfo + "/graphql",
+	}
+	for _, raw := range invalid {
+		_, err := New(Config{URL: raw})
+		if err == nil {
+			t.Fatalf("New() accepted invalid URL %q", raw)
+		}
+		msg := err.Error()
+		if !strings.Contains(msg, "URL") {
+			t.Fatalf("New() error %q did not name the setting", msg)
+		}
+		for _, forbidden := range []string{"secretuser", "secretpass", "remote.example", "localhost.example", "0.0.0.0"} {
+			if strings.Contains(msg, forbidden) {
+				t.Fatalf("New() error %q echoed URL or credentials (%q)", msg, forbidden)
+			}
+		}
+		if strings.TrimSpace(raw) != "" && strings.Contains(msg, raw) {
+			t.Fatalf("New() error %q echoed raw URL %q", msg, raw)
+		}
+	}
 }

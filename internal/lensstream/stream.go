@@ -13,6 +13,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/rknightion/polylens2otel/internal/backoff"
+	"github.com/rknightion/polylens2otel/internal/lensurl"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
 	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
@@ -61,9 +62,12 @@ type Stream struct {
 	cfg Config
 }
 
-// New validates the stream settings.
-func New(cfg Config) *Stream {
-	return &Stream{cfg: cfg}
+// New validates the stream URL and constructs a Stream.
+func New(cfg Config) (*Stream, error) {
+	if err := lensurl.ValidateWSS("lens stream URL", cfg.URL); err != nil {
+		return nil, err
+	}
+	return &Stream{cfg: cfg}, nil
 }
 
 // Run reconnects until ctx is cancelled. It deliberately imposes no deadline
@@ -97,8 +101,8 @@ func (s *Stream) Run(ctx context.Context) error {
 }
 
 func (s *Stream) validate() error {
-	if strings.TrimSpace(s.cfg.URL) == "" {
-		return errors.New("lens stream URL is required")
+	if err := lensurl.ValidateWSS("lens stream URL", s.cfg.URL); err != nil {
+		return err
 	}
 	if strings.TrimSpace(s.cfg.Token) == "" && s.cfg.TokenSource == nil {
 		return errors.New("lens stream token is required")

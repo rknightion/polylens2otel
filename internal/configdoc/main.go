@@ -41,9 +41,9 @@ var secrets = map[string]bool{
 var comments = map[string]string{
 	"log.level":                               "Application log level.",
 	"log.format":                              "Application log encoding.",
-	"lens.token_url":                          "OAuth token endpoint for Poly Lens.",
-	"lens.graphql_url":                        "Poly Lens GraphQL endpoint.",
-	"lens.websocket_url":                      "Poly Lens GraphQL WebSocket endpoint for deviceStream.",
+	"lens.token_url":                          "OAuth token endpoint for Poly Lens; requires https (or http for a loopback host).",
+	"lens.graphql_url":                        "Poly Lens GraphQL endpoint; requires https (or http for a loopback host).",
+	"lens.websocket_url":                      "Poly Lens GraphQL WebSocket endpoint for deviceStream; requires wss (or ws for a loopback host).",
 	"lens.client_id":                          "OAuth client identifier; omit with lens.client_secret for static phone-only collection.",
 	"lens.client_secret":                      "OAuth client secret; supply only through the environment, or omit with lens.client_id for static phone-only collection.",
 	"lens.tenants":                            "Lens tenant IDs to collect. An empty list discovers tenants through the read-only tenants query.",
