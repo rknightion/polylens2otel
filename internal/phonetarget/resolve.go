@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rknightion/polylens2otel/internal/config"
 	"github.com/rknightion/polylens2otel/internal/lensclient"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
@@ -105,13 +106,20 @@ func (r *Resolver) Resolve(ctx context.Context, devices []lensclient.Device) ([]
 }
 
 func (r *Resolver) resolve(ctx context.Context, device lensclient.Device) (Target, error) {
-	address := strings.TrimSpace(device.InternalIP)
+	rawAddress := device.InternalIP
+	hasOverride := false
 	if override, ok := r.cfg.Targets[device.ID]; ok {
-		address = strings.TrimSpace(override)
+		rawAddress = override
+		hasOverride = true
 	}
-	if address == "" {
+	if !hasOverride && strings.Trim(rawAddress, " ") == "" {
 		return Target{}, nil
 	}
+	baseURL, err := config.ParsePhoneAddress(rawAddress)
+	if err != nil {
+		return Target{}, fmt.Errorf("phone target %q address: %w", device.ID, err)
+	}
+	address := strings.TrimSpace(rawAddress)
 	password := r.cfg.Password
 	if r.cfg.FromLensPolicy {
 		var err error
@@ -131,7 +139,7 @@ func (r *Resolver) resolve(ctx context.Context, device lensclient.Device) (Targe
 		}
 	}
 	client, err := r.cfg.NewClient(phoneclient.Config{
-		BaseURL:   phoneURL(address),
+		BaseURL:   baseURL.String(),
 		DeviceMAC: device.MACAddress,
 		Username:  r.cfg.Username,
 		Password:  password.reveal(),
@@ -173,11 +181,4 @@ func (r *Resolver) emitUnexpected(ctx context.Context, deviceID string) error {
 		return fmt.Errorf("emit phone target api.unexpected: %w", err)
 	}
 	return nil
-}
-
-func phoneURL(address string) string {
-	if strings.HasPrefix(strings.ToLower(address), "https://") {
-		return address
-	}
-	return "https://" + address
 }
