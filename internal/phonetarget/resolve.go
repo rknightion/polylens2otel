@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -42,6 +43,7 @@ type Config struct {
 	Timeout        time.Duration
 	TLS            phoneclient.TLSConfig
 	HTTPEmitter    telemetry.Emitter
+	Logger         *slog.Logger
 	// NewClient, if supplied, must support concurrent calls.
 	NewClient func(phoneclient.Config) (API, error)
 }
@@ -58,13 +60,18 @@ type Resolver struct {
 	cfg     Config
 	policy  PolicyPasswordSource
 	emitter telemetry.Emitter
+	logger  *slog.Logger
 }
 
 func New(cfg Config, policy PolicyPasswordSource, emitter telemetry.Emitter) (*Resolver, error) {
 	if cfg.NewClient == nil {
 		cfg.NewClient = func(cfg phoneclient.Config) (API, error) { return phoneclient.New(cfg) }
 	}
-	return &Resolver{cfg: cfg, policy: policy, emitter: emitter}, nil
+	logger := cfg.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &Resolver{cfg: cfg, policy: policy, emitter: emitter, logger: logger}, nil
 }
 
 const concurrentResolutions = 4
@@ -117,7 +124,18 @@ func (r *Resolver) resolve(ctx context.Context, device lensclient.Device) (Targe
 	}
 	baseURL, err := config.ParsePhoneAddress(rawAddress)
 	if err != nil {
-		return Target{}, fmt.Errorf("phone target %q address: %w", device.ID, err)
+		if hasOverride {
+			return Target{}, fmt.Errorf("phone target %q address: %w", device.ID, err)
+		}
+		r.logger.Warn("skipping Lens device with invalid phone address",
+			"device_id", device.ID,
+			"tenant_id", device.TenantID,
+			"error", err,
+		)
+		if emitErr := r.emitUnexpected(ctx, device.ID); emitErr != nil {
+			return Target{}, emitErr
+		}
+		return Target{}, nil
 	}
 	address := strings.TrimSpace(rawAddress)
 	password := r.cfg.Password

@@ -29,6 +29,7 @@ import (
 	"github.com/rknightion/polylens2otel/internal/phonetarget"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
 	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
+	"github.com/rknightion/polylens2otel/internal/telemetrytest"
 )
 
 func TestRuntimeRefreshesPhoneTargetsAndStream(t *testing.T) {
@@ -479,5 +480,123 @@ sendSecondFrame:
 	}
 	if got := wsConnections.Load(); got != 1 {
 		t.Fatalf("websocket connections = %d, want 1 without restarting the stream on metadata refresh", got)
+	}
+}
+
+func TestRefreshDevicesIsolatesInvalidLensAddress(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	var phase atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/token":
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `{"access_token":"canary","expires_in":3600}`)
+		case "/graphql":
+			w.Header().Set("Content-Type", "application/json")
+			if phase.Load() == 0 {
+				fmt.Fprint(w, `{"data":{"tenant":{"inventory":{"deviceSearch":{"edges":[{"node":{"id":"good","internalIp":"192.0.2.10","macAddress":"48:25:67:90:8b:01"}}]}}}}}`)
+				return
+			}
+			fmt.Fprint(w, `{"data":{"tenant":{"inventory":{"deviceSearch":{"edges":[
+				{"node":{"id":"bad-lens","internalIp":"0.0.0.0","macAddress":"48:25:67:90:8b:02"}},
+				{"node":{"id":"good","internalIp":"192.0.2.20","macAddress":"48:25:67:90:8b:01"}}
+			]}}}}}`)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	var logBuf syncBuffer
+	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
+	recorder := telemetrytest.New()
+	emitter := newTenantEmitter(recorder.Emitter(), []string{"tenant-a"})
+
+	lens, err := lensclient.New(lensclient.Config{
+		TokenURL: srv.URL + "/token", GraphQLURL: srv.URL + "/graphql",
+		ClientID: "test", ClientSecret: "secret", PageSize: 50,
+		MaxAttempts: 1, MinBackoff: time.Millisecond, MaxBackoff: time.Millisecond,
+		HTTPClient: srv.Client(), Emitter: emitter,
+	})
+	if err != nil {
+		t.Fatalf("lensclient.New(): %v", err)
+	}
+
+	cfg := config.Default()
+	cfg.Lens.Tenants = []string{"tenant-a"}
+	cfg.Collectors.LensDevices = 20 * time.Millisecond
+	cfg.Cardinality.MaxDevices = 4
+	cfg.Phone.Auth.FromLensPolicy = false
+	cfg.Phone.Auth.Password = "configured-password"
+
+	_, initialDevices, err := discoverDevices(ctx, lens, cfg.Lens.Tenants, cfg.Cardinality.MaxDevices)
+	if err != nil {
+		t.Fatalf("discoverDevices(): %v", err)
+	}
+	polled := make(chan discoveryPoll, 64)
+	resolve := func(ctx context.Context, devices []lensclient.Device) ([]phonecollector.Target, error) {
+		return resolvePhoneTargetsWithFactory(ctx, &cfg, lens, emitter, logger, devices, func(got phoneclient.Config) (phonetarget.API, error) {
+			return discoveryPhone{address: got.BaseURL, polled: polled}, nil
+		})
+	}
+	initialTargets, err := resolve(ctx, initialDevices)
+	if err != nil {
+		t.Fatalf("initial resolve(): %v", err)
+	}
+	targetSet := phonecollector.NewTargetSet(initialTargets)
+	registry := collector.NewRegistry()
+	phonecollector.Register(collector.Deps{Config: &cfg, Registry: registry, Services: map[string]any{phonecollector.ServiceTargets: targetSet}})
+	var statusCollector collector.Collector
+	for _, entry := range registry.Entries() {
+		if entry.ID() == "phone.status" {
+			statusCollector = entry
+			break
+		}
+	}
+	if statusCollector == nil {
+		t.Fatal("missing phone.status collector")
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		done <- refreshDevices(ctx, &cfg, lens, emitter, logger, initialDevices, targetSet, resolve)
+	}()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("refreshDevices() error = %v", err)
+		}
+	}()
+
+	phase.Store(1)
+	for {
+		if err := statusCollector.Collect(ctx, emitter); err != nil {
+			t.Fatalf("phone.status Collect(): %v", err)
+		}
+		select {
+		case got := <-polled:
+			if got.address == "https://192.0.2.20" {
+				goto refreshedTarget
+			}
+			if got.address == "https://0.0.0.0" {
+				t.Fatalf("polled invalid address %s", got.address)
+			}
+		default:
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("targetSet did not update valid target during snapshot with invalid Lens address; logs=%s", logBuf.String())
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+
+refreshedTarget:
+	if !strings.Contains(logBuf.String(), `"device_id":"bad-lens"`) {
+		t.Fatalf("expected warning log for bad-lens, got %s", logBuf.String())
+	}
+	if !recorder.HasMetric(semconv.APIUnexpectedName, map[string]string{string(semconv.DeviceIDKey): "bad-lens"}, 1) {
+		t.Fatal("missing api.unexpected metric for invalid Lens device during refresh")
 	}
 }

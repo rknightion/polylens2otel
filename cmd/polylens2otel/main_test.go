@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +18,7 @@ import (
 	"time"
 
 	"github.com/rknightion/polylens2otel/internal/config"
+	"github.com/rknightion/polylens2otel/internal/lensclient"
 	"github.com/rknightion/polylens2otel/internal/phoneclient"
 	"github.com/rknightion/polylens2otel/internal/phonetarget"
 	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
@@ -564,7 +567,7 @@ func TestStaticPhoneRuntimeFallsBackWithoutLensCredentials(t *testing.T) {
 	recorder := telemetrytest.New()
 	emitter := newTenantEmitter(recorder.Emitter(), tenants)
 	var clientConfig phoneclient.Config
-	targets, err := resolvePhoneTargetsWithFactory(context.Background(), &cfg, nil, emitter, devices, func(got phoneclient.Config) (phonetarget.API, error) {
+	targets, err := resolvePhoneTargetsWithFactory(context.Background(), &cfg, nil, emitter, slog.New(slog.DiscardHandler), devices, func(got phoneclient.Config) (phonetarget.API, error) {
 		clientConfig = got
 		return staticPhoneAPI{}, nil
 	})
@@ -579,6 +582,77 @@ func TestStaticPhoneRuntimeFallsBackWithoutLensCredentials(t *testing.T) {
 	}
 	if !recorder.HasMetric(semconv.APIUnexpectedName, map[string]string{string(semconv.DeviceIDKey): "482567000001"}, 1) {
 		t.Fatal("missing api.unexpected for unavailable Lens policy source")
+	}
+}
+
+func TestResolvePhoneTargetsIsolatesInvalidLensAddress(t *testing.T) {
+	cfg := config.Default()
+	cfg.Phone.Auth.FromLensPolicy = false
+	cfg.Phone.Auth.Password = "configured-password"
+
+	var logBuf syncBuffer
+	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
+	recorder := telemetrytest.New()
+	emitter := newTenantEmitter(recorder.Emitter(), []string{"tenant-a"})
+	devices := []lensclient.Device{
+		{TenantID: "tenant-a", ID: "bad-device", InternalIP: "0.0.0.0", MACAddress: "48:25:67:90:8b:01"},
+		{TenantID: "tenant-a", ID: "good-device", InternalIP: "192.0.2.20", MACAddress: "48:25:67:90:8b:02"},
+	}
+
+	targets, err := resolvePhoneTargetsWithFactory(context.Background(), &cfg, nil, emitter, logger, devices, func(got phoneclient.Config) (phonetarget.API, error) {
+		return staticPhoneAPI{}, nil
+	})
+	if err != nil {
+		t.Fatalf("resolvePhoneTargetsWithFactory() error = %v; want invalid Lens device isolated", err)
+	}
+	if len(targets) != 1 || targets[0].Device.ID != "good-device" || targets[0].Device.IP != "192.0.2.20" {
+		t.Fatalf("targets = %#v, want single valid target good-device", targets)
+	}
+	if !strings.Contains(logBuf.String(), `"device_id":"bad-device"`) {
+		t.Fatalf("expected warning log for bad-device, got %s", logBuf.String())
+	}
+	if !recorder.HasMetric(semconv.APIUnexpectedName, map[string]string{string(semconv.DeviceIDKey): "bad-device"}, 1) {
+		t.Fatal("missing api.unexpected metric for invalid Lens device")
+	}
+}
+
+func TestResolvePhoneTargetsFailsFastOnInvalidStaticTarget(t *testing.T) {
+	cfg := config.Default()
+	cfg.Phone.Auth.FromLensPolicy = false
+	cfg.Phone.Auth.Password = "configured-password"
+	cfg.Phone.Targets = map[string]string{"482567908b01": "0.0.0.0"}
+
+	devices, tenants, err := staticPhoneDevices(cfg.Phone.Targets, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder := telemetrytest.New()
+	emitter := newTenantEmitter(recorder.Emitter(), tenants)
+	_, err = resolvePhoneTargetsWithFactory(context.Background(), &cfg, nil, emitter, slog.New(slog.DiscardHandler), devices, func(phoneclient.Config) (phonetarget.API, error) {
+		return staticPhoneAPI{}, nil
+	})
+	if err == nil {
+		t.Fatal("resolvePhoneTargetsWithFactory() succeeded for static target 0.0.0.0; want error")
+	}
+}
+
+func TestStartupFailsFastForInvalidStaticTargetAddress(t *testing.T) {
+	t.Setenv("PL2O_OTLP__ENDPOINT", "http://127.0.0.1:4318")
+	t.Setenv("PL2O_PHONE__ENABLED", "true")
+	t.Setenv("PL2O_PHONE__AUTH__PASSWORD", "configured-password")
+	t.Setenv("PL2O_PHONE__TARGETS__482567000001", "0.0.0.0")
+	t.Setenv("PL2O_STATE__DIR", t.TempDir())
+
+	var stderr bytes.Buffer
+	code := runWithPhoneFactory(context.Background(), nil, io.Discard, &stderr, func(phoneclient.Config) (phonetarget.API, error) {
+		t.Fatal("unexpected phone client creation for invalid static target")
+		return nil, nil
+	})
+	if code != 1 {
+		t.Fatalf("exit code = %d, want 1; stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "validate configuration:") {
+		t.Fatalf("stderr = %q, want validate configuration error", stderr.String())
 	}
 }
 
