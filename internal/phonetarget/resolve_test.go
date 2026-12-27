@@ -358,6 +358,87 @@ func TestMissingLensPolicySourceUsesConfiguredPassword(t *testing.T) {
 	assertConfiguredPasswordFallback(t, nil, "configured-password-canary")
 }
 
+func TestResolveRejectsInvalidPhoneAddressBeforeConnecting(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name       string
+		targets    map[string]string
+		internalIP string
+	}{
+		{name: "http scheme from lens", internalIP: "http://192.0.2.10"},
+		{name: "userinfo in lens address", internalIP: "192.0.2.10@phone.example"},
+		{name: "path in lens address", internalIP: "192.0.2.10/admin"},
+		{name: "link-local metadata ip", internalIP: "169.254.169.254"},
+		{name: "unspecified ip", internalIP: "0.0.0.0"},
+		{name: "malformed ip", internalIP: "999.999.999.999"},
+		{name: "http scheme in static override", targets: map[string]string{"deskie": "http://192.0.2.10"}, internalIP: "192.0.2.139"},
+		{name: "empty static override", targets: map[string]string{"deskie": "   "}, internalIP: "192.0.2.139"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			policy := &stubPolicy{password: phonetarget.NewSecret("policy-password")}
+			var clientCalls atomic.Int32
+			resolver, err := phonetarget.New(phonetarget.Config{
+				Targets:        tc.targets,
+				Password:       phonetarget.NewSecret("configured-password"),
+				FromLensPolicy: true,
+				NewClient: func(phoneclient.Config) (phonetarget.API, error) {
+					clientCalls.Add(1)
+					return stubPhone{state: phoneclient.StateOK}, nil
+				},
+			}, policy, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			_, err = resolver.Resolve(context.Background(), []lensclient.Device{{
+				TenantID:   "tenant",
+				ID:         "deskie",
+				InternalIP: tc.internalIP,
+				MACAddress: "48:25:67:90:8b:97",
+			}})
+			if err == nil {
+				t.Fatalf("Resolve() succeeded for invalid address %q / override %v; want error", tc.internalIP, tc.targets)
+			}
+			if policy.calls != 0 {
+				t.Errorf("policy calls = %d, want 0 before address validation", policy.calls)
+			}
+			if got := clientCalls.Load(); got != 0 {
+				t.Errorf("NewClient calls = %d, want 0 for invalid address", got)
+			}
+		})
+	}
+}
+
+func TestResolveNormalizesBareIPv6AddressAndSkipsEmptyLensAddress(t *testing.T) {
+	t.Parallel()
+
+	var contacted []string
+	resolver, err := phonetarget.New(phonetarget.Config{
+		Password: phonetarget.NewSecret("configured-password"),
+		NewClient: func(cfg phoneclient.Config) (phonetarget.API, error) {
+			contacted = append(contacted, cfg.BaseURL)
+			return stubPhone{state: phoneclient.StateOK}, nil
+		},
+	}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	targets, err := resolver.Resolve(context.Background(), []lensclient.Device{
+		{ID: "no-ip", MACAddress: "48:25:67:90:8b:97"},
+		{ID: "v6-phone", InternalIP: "2001:db8::1", MACAddress: "48:25:67:90:8b:98"},
+	})
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if len(targets) != 1 || len(contacted) != 1 || contacted[0] != "https://[2001:db8::1]" {
+		t.Fatalf("targets=%#v contacted=%#v, want single https://[2001:db8::1]", targets, contacted)
+	}
+}
+
 func assertConfiguredPasswordFallback(t *testing.T, policy phonetarget.PolicyPasswordSource, fallback string) {
 	t.Helper()
 	recorder := telemetrytest.New()
