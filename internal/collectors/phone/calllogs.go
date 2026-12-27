@@ -116,6 +116,7 @@ func (c *callLogsCollector) Collect(ctx context.Context, emitter telemetry.Emitt
 		}
 		checkpoint.Prune(watermarkfile.DefaultWindow, watermarkfile.DefaultMaxSeen)
 		if err := c.saveWatermark(target, checkpoint); err != nil {
+			_ = target.tenantEmitter(emitter).Counter(ctx, semconv.CheckpointPersistErrorsName, 1, telemetry.Attr{Key: string(semconv.IoM7kniExporterCollectorNameKey), Value: callLogsID})
 			return fmt.Errorf("persist phone %s call-log watermark: %w", target.Device.ID, err)
 		}
 		return nil
