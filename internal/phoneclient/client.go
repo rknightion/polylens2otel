@@ -13,12 +13,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"strings"
+	"syscall"
 	"time"
 
+	"github.com/rknightion/polylens2otel/internal/config"
 	"github.com/rknightion/polylens2otel/internal/telemetry"
 )
 
@@ -97,9 +101,9 @@ type ConfigParam struct {
 }
 
 func New(cfg Config) (*Client, error) {
-	baseURL, err := url.Parse(cfg.BaseURL)
-	if err != nil || baseURL.Scheme != "https" || baseURL.Host == "" {
-		return nil, errors.New("phone base URL must be an HTTPS URL")
+	baseURL, err := config.ParsePhoneBaseURL(cfg.BaseURL)
+	if err != nil {
+		return nil, err
 	}
 	wantCN, err := normalizedMAC(cfg.DeviceMAC)
 	if err != nil {
@@ -141,6 +145,17 @@ func New(cfg Config) (*Client, error) {
 		},
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DialContext = (&net.Dialer{
+		Timeout:   30 * time.Second,
+		KeepAlive: 30 * time.Second,
+		Control: func(_, address string, _ syscall.RawConn) error {
+			ap, err := netip.ParseAddrPort(address)
+			if err != nil {
+				return errors.New("phone resolved address is invalid")
+			}
+			return config.ValidatePhoneIP(ap.Addr())
+		},
+	}).DialContext
 	transport.TLSClientConfig = tlsConfig
 	var roundTripper http.RoundTripper = transport
 	if cfg.Emitter != nil {

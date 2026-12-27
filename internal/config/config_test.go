@@ -373,3 +373,73 @@ func TestValidatePyroscopeEndpointRejectsInvalidEndpoints(t *testing.T) {
 		}
 	}
 }
+
+func TestValidatePhoneTargetsAddressValidation(t *testing.T) {
+	t.Parallel()
+
+	newCfg := func(target string) Config {
+		cfg := Default()
+		cfg.OTLP.Endpoint = "https://example.com/otlp"
+		cfg.Phone.Auth.Password = "password"
+		cfg.Phone.Targets = map[string]string{"482567000001": target}
+		return cfg
+	}
+
+	for _, valid := range []string{
+		"192.0.2.10",
+		"192.0.2.10:8443",
+		"2001:db8::1",
+		"[2001:db8::1]",
+		"[2001:db8::1]:8443",
+		"phone.example",
+		"phone.example:8443",
+		"https://192.0.2.10",
+		"https://127.0.0.1:8443",
+		"https://phone.example/",
+		"HTTPS://phone.example",
+	} {
+		cfg := newCfg(valid)
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("Validate() rejected valid phone target %q: %v", valid, err)
+		}
+	}
+
+	for _, invalid := range []string{
+		"",
+		"   ",
+		"http://192.0.2.10",
+		"ftp://192.0.2.10",
+		"file:///etc/passwd",
+		"user@192.0.2.10",
+		"192.0.2.10@phone.example",
+		"https://user@192.0.2.10",
+		"192.0.2.10/api",
+		"https://192.0.2.10/api",
+		"192.0.2.10?a=1",
+		"192.0.2.10#frag",
+		"999.999.999.999",
+		"bad host.example",
+		"-bad.example",
+		"bad..example",
+		"bad_host.example",
+		":443",
+		"192.0.2.10:",
+		"192.0.2.10:0",
+		"192.0.2.10:70000",
+		"192.0.2.10:abc",
+		"0.0.0.0",
+		"::",
+		"169.254.169.254",
+		"::ffff:169.254.169.254",
+		"224.0.0.1",
+		"255.255.255.255",
+		"fe80::1",
+		"fe80::1%eth0",
+		"192.0.2.10\r\n",
+	} {
+		cfg := newCfg(invalid)
+		if err := cfg.Validate(); err == nil {
+			t.Errorf("Validate() accepted invalid phone target %q", invalid)
+		}
+	}
+}

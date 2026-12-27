@@ -191,7 +191,7 @@ func runWithPhoneFactory(ctx context.Context, args []string, stdout, stderr io.W
 	runtimeCfg := *cfg
 	runtimeCfg.Lens.Tenants = tenantIDs
 	resolveTargets := func(ctx context.Context, devices []lensclient.Device) ([]phonecollector.Target, error) {
-		return resolvePhoneTargetsWithFactory(ctx, &runtimeCfg, lensQuery, runtimeEmitter, devices, newPhoneClient)
+		return resolvePhoneTargetsWithFactory(ctx, &runtimeCfg, lensQuery, runtimeEmitter, logger, devices, newPhoneClient)
 	}
 	phoneTargets, err := resolveTargets(runCtx, devices)
 	if err != nil {
@@ -298,7 +298,7 @@ func discoverDevices(ctx context.Context, lens *lensclient.Client, configured []
 	return tenantIDs, devices, nil
 }
 
-func resolvePhoneTargetsWithFactory(ctx context.Context, cfg *config.Config, lens phonetarget.LensQuery, emitter telemetry.Emitter, devices []lensclient.Device, newClient func(phoneclient.Config) (phonetarget.API, error)) ([]phonecollector.Target, error) {
+func resolvePhoneTargetsWithFactory(ctx context.Context, cfg *config.Config, lens phonetarget.LensQuery, emitter telemetry.Emitter, logger *slog.Logger, devices []lensclient.Device, newClient func(phoneclient.Config) (phonetarget.API, error)) ([]phonecollector.Target, error) {
 	if !cfg.Phone.Enabled {
 		return nil, nil
 	}
@@ -313,7 +313,7 @@ func resolvePhoneTargetsWithFactory(ctx context.Context, cfg *config.Config, len
 	resolver, err := phonetarget.New(phonetarget.Config{
 		Targets: cfg.Phone.Targets, Username: cfg.Phone.Auth.Username,
 		Password: phonetarget.NewSecret(cfg.Phone.Auth.Password), FromLensPolicy: cfg.Phone.Auth.FromLensPolicy,
-		Timeout: cfg.Phone.RequestTimeout, HTTPEmitter: emitter,
+		Timeout: cfg.Phone.RequestTimeout, HTTPEmitter: emitter, Logger: logger,
 		TLS:       phoneclient.TLSConfig{VerifyChain: cfg.Phone.TLS.VerifyChain, CAFile: cfg.Phone.TLS.CAFile},
 		NewClient: newClient,
 	}, policy, emitter)

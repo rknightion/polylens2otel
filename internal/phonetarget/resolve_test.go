@@ -1,6 +1,7 @@
 package phonetarget_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
@@ -9,10 +10,12 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -292,8 +295,8 @@ func TestPolicyFailureFallsBackWithoutLeakingCredential(t *testing.T) {
 	if usedPassword != configuredCanary {
 		t.Fatalf("phone used password %q, want configured fallback", usedPassword)
 	}
-	if policy.calls != 1 {
-		t.Fatalf("policy calls = %d, want 1", policy.calls)
+	if policy.calls.Load() != 1 {
+		t.Fatalf("policy calls = %d, want 1", policy.calls.Load())
 	}
 	if !recorder.HasMetric(semconv.APIUnexpectedName, nil, 1) {
 		t.Fatal("missing api.unexpected metric for Lens policy fallback")
@@ -358,6 +361,208 @@ func TestMissingLensPolicySourceUsesConfiguredPassword(t *testing.T) {
 	assertConfiguredPasswordFallback(t, nil, "configured-password-canary")
 }
 
+func TestResolveFailsFastForInvalidStaticTargetAddress(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		override string
+	}{
+		{name: "unspecified ip", override: "0.0.0.0"},
+		{name: "link-local metadata ip", override: "169.254.169.254"},
+		{name: "multicast ip", override: "224.0.0.1"},
+		{name: "http scheme", override: "http://192.0.2.10"},
+		{name: "empty override", override: "   "},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			policy := &stubPolicy{password: phonetarget.NewSecret("policy-password")}
+			var invalidDeviceCalled atomic.Bool
+			resolver, err := phonetarget.New(phonetarget.Config{
+				Targets:        map[string]string{"deskie": tc.override},
+				Password:       phonetarget.NewSecret("configured-password"),
+				FromLensPolicy: true,
+				Logger:         slog.New(slog.DiscardHandler),
+				NewClient: func(cfg phoneclient.Config) (phonetarget.API, error) {
+					if cfg.DeviceMAC == "48:25:67:90:8b:97" {
+						invalidDeviceCalled.Store(true)
+					}
+					return stubPhone{state: phoneclient.StateOK}, nil
+				},
+			}, policy, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			_, err = resolver.Resolve(context.Background(), []lensclient.Device{
+				{
+					TenantID:   "tenant",
+					ID:         "deskie",
+					InternalIP: "192.0.2.139",
+					MACAddress: "48:25:67:90:8b:97",
+				},
+				{
+					TenantID:   "tenant",
+					ID:         "valid-other",
+					InternalIP: "192.0.2.140",
+					MACAddress: "48:25:67:90:8b:98",
+				},
+			})
+			if err == nil {
+				t.Fatalf("Resolve() succeeded for invalid static override %q; want error", tc.override)
+			}
+			if invalidDeviceCalled.Load() {
+				t.Error("NewClient was called for invalid static override")
+			}
+
+			// Single-device static override must also avoid any policy lookup.
+			policy.calls.Store(0)
+			_, err = resolver.Resolve(context.Background(), []lensclient.Device{{
+				TenantID:   "tenant",
+				ID:         "deskie",
+				InternalIP: "192.0.2.139",
+				MACAddress: "48:25:67:90:8b:97",
+			}})
+			if err == nil {
+				t.Fatalf("Resolve() succeeded for single invalid static override %q; want error", tc.override)
+			}
+			if policy.calls.Load() != 0 {
+				t.Errorf("policy calls = %d, want 0 before address validation", policy.calls.Load())
+			}
+		})
+	}
+}
+
+func TestResolveSkipsAndLogsInvalidLensAddressWithoutAffectingValidDevices(t *testing.T) {
+	t.Parallel()
+
+	const canary = "lens-address-secret-canary"
+	cases := []struct {
+		name       string
+		internalIP string
+	}{
+		{name: "unspecified ip", internalIP: "0.0.0.0"},
+		{name: "http scheme", internalIP: "http://192.0.2.10"},
+		{name: "userinfo with secret", internalIP: "https://user:" + canary + "@192.0.2.10"},
+		{name: "bare userinfo", internalIP: canary + "@phone.example"},
+		{name: "path in address", internalIP: "192.0.2.10/admin"},
+		{name: "link-local metadata ip", internalIP: "169.254.169.254"},
+		{name: "multicast ip", internalIP: "224.0.0.1"},
+		{name: "malformed ip", internalIP: "999.999.999.999"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var logBuf syncLogBuffer
+			logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
+			recorder := telemetrytest.New()
+			policy := &stubPolicy{password: phonetarget.NewSecret("policy-password-" + canary)}
+			var contacted sync.Map
+			resolver, err := phonetarget.New(phonetarget.Config{
+				Password:       phonetarget.NewSecret("configured-password-" + canary),
+				FromLensPolicy: true,
+				Logger:         logger,
+				NewClient: func(cfg phoneclient.Config) (phonetarget.API, error) {
+					contacted.Store(cfg.DeviceMAC, cfg.BaseURL)
+					return stubPhone{state: phoneclient.StateOK}, nil
+				},
+			}, policy, recorder.Emitter())
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			targets, err := resolver.Resolve(context.Background(), []lensclient.Device{
+				{
+					TenantID:   "tenant-a",
+					ID:         "valid-before",
+					InternalIP: "192.0.2.10",
+					MACAddress: "48:25:67:90:8b:91",
+				},
+				{
+					TenantID:   "tenant-a",
+					ID:         "bad-lens",
+					Name:       canary,
+					InternalIP: tc.internalIP,
+					MACAddress: "48:25:67:90:8b:92",
+				},
+				{
+					TenantID:   "tenant-a",
+					ID:         "valid-after",
+					InternalIP: "192.0.2.11",
+					MACAddress: "48:25:67:90:8b:93",
+				},
+			})
+			if err != nil {
+				t.Fatalf("Resolve() error = %v; want invalid Lens device isolated", err)
+			}
+			if len(targets) != 2 || targets[0].Device.ID != "valid-before" || targets[1].Device.ID != "valid-after" {
+				t.Fatalf("targets = %#v, want [valid-before, valid-after] in inventory order", targets)
+			}
+			if policy.calls.Load() != 2 {
+				t.Errorf("policy calls = %d, want 2 (only valid devices)", policy.calls.Load())
+			}
+			if _, ok := contacted.Load("48:25:67:90:8b:92"); ok {
+				t.Fatal("NewClient was called for invalid Lens device")
+			}
+			if got, ok := contacted.Load("48:25:67:90:8b:91"); !ok || got != "https://192.0.2.10" {
+				t.Fatalf("valid-before contacted = %v (%v), want https://192.0.2.10", got, ok)
+			}
+			if got, ok := contacted.Load("48:25:67:90:8b:93"); !ok || got != "https://192.0.2.11" {
+				t.Fatalf("valid-after contacted = %v (%v), want https://192.0.2.11", got, ok)
+			}
+			if !recorder.HasMetric(semconv.APIUnexpectedName, map[string]string{string(semconv.DeviceIDKey): "bad-lens"}, 1) {
+				t.Fatal("missing api.unexpected metric for invalid Lens device")
+			}
+
+			logText := logBuf.String()
+			if strings.Contains(logText, canary) {
+				t.Fatalf("warning log exposes secret canary: %s", logText)
+			}
+			var entry struct {
+				Level    string `json:"level"`
+				Msg      string `json:"msg"`
+				DeviceID string `json:"device_id"`
+				TenantID string `json:"tenant_id"`
+				Error    string `json:"error"`
+			}
+			if err := json.Unmarshal([]byte(strings.TrimSpace(logText)), &entry); err != nil {
+				t.Fatalf("parse structured warning log %q: %v", logText, err)
+			}
+			if entry.Level != "WARN" || entry.DeviceID != "bad-lens" || entry.TenantID != "tenant-a" || entry.Error == "" {
+				t.Fatalf("unexpected structured warning entry: %+v", entry)
+			}
+		})
+	}
+}
+
+func TestResolveNormalizesBareIPv6AddressAndSkipsEmptyLensAddress(t *testing.T) {
+	t.Parallel()
+
+	var contacted []string
+	resolver, err := phonetarget.New(phonetarget.Config{
+		Password: phonetarget.NewSecret("configured-password"),
+		NewClient: func(cfg phoneclient.Config) (phonetarget.API, error) {
+			contacted = append(contacted, cfg.BaseURL)
+			return stubPhone{state: phoneclient.StateOK}, nil
+		},
+	}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	targets, err := resolver.Resolve(context.Background(), []lensclient.Device{
+		{ID: "no-ip", MACAddress: "48:25:67:90:8b:97"},
+		{ID: "v6-phone", InternalIP: "2001:db8::1", MACAddress: "48:25:67:90:8b:98"},
+	})
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if len(targets) != 1 || len(contacted) != 1 || contacted[0] != "https://[2001:db8::1]" {
+		t.Fatalf("targets=%#v contacted=%#v, want single https://[2001:db8::1]", targets, contacted)
+	}
+}
+
 func assertConfiguredPasswordFallback(t *testing.T, policy phonetarget.PolicyPasswordSource, fallback string) {
 	t.Helper()
 	recorder := telemetrytest.New()
@@ -391,10 +596,27 @@ type stubPhone struct {
 	err   error
 }
 
+type syncLogBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncLogBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncLogBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
 type stubPolicy struct {
 	password phonetarget.Secret
 	err      error
-	calls    int
+	calls    atomic.Int32
 }
 
 type stubLensQuery struct {
@@ -446,7 +668,7 @@ func mismatchedTLSServer(t *testing.T, handler http.HandlerFunc) *httptest.Serve
 }
 
 func (s *stubPolicy) LocalAdminPassword(context.Context, lensclient.Device) (phonetarget.Secret, error) {
-	s.calls++
+	s.calls.Add(1)
 	return s.password, s.err
 }
 
