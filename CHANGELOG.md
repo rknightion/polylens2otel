@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.7.0](https://github.com/rknightion/polylens2otel/compare/v0.6.4...v0.7.0) (2026-12-27)
+
+
+### Features
+
+* check configuration offline and honour log settings ([#515](https://github.com/rknightion/polylens2otel/issues/515)) ([2be9d1d](https://github.com/rknightion/polylens2otel/commit/2be9d1db9471592ffa568234eff834db141cc409))
+* sign release checksums with a verification bundle ([#512](https://github.com/rknightion/polylens2otel/issues/512)) ([cc6c994](https://github.com/rknightion/polylens2otel/commit/cc6c994498bf7e66cb87c27a6f05910e5f71eaf3))
+
+
+### Bug Fixes
+
+* align telemetry configuration diagnostics ([#509](https://github.com/rknightion/polylens2otel/issues/509)) ([7a4b917](https://github.com/rknightion/polylens2otel/commit/7a4b917dde9f7fb7d5601e94eb9913892bac44d7))
+* **calls,stream:** retain late-completing calls, zero cleared active call states, and align streamed device attributes ([#524](https://github.com/rknightion/polylens2otel/issues/524)) ([2f0be60](https://github.com/rknightion/polylens2otel/commit/2f0be6006facea746c036ac1a05749cf4639514d))
+* **config:** validate profiling.pyroscope.endpoint scheme and host ([#541](https://github.com/rknightion/polylens2otel/issues/541)) ([1be998e](https://github.com/rknightion/polylens2otel/commit/1be998ec7e91b8c1e056d2f12d98d3e956615ba3))
+* **deps:** update module go.opentelemetry.io/proto/otlp to v1.12.0 ([#502](https://github.com/rknightion/polylens2otel/issues/502)) ([f6007ab](https://github.com/rknightion/polylens2otel/commit/f6007ab3f431eabb6865e445b3313583a6dcf7d1))
+* **deps:** update module google.golang.org/grpc to v1.86.0 ([#503](https://github.com/rknightion/polylens2otel/issues/503)) ([11a5539](https://github.com/rknightion/polylens2otel/commit/11a553903ef00a9b78659b54b4f0bf8f07dd8146))
+* **lens:** require encrypted schemes for non-loopback Poly Lens endpoints ([#532](https://github.com/rknightion/polylens2otel/issues/532)) ([db6ddfd](https://github.com/rknightion/polylens2otel/commit/db6ddfd7f10fa84a68e3cc83a149bace79c9664f))
+* **phone:** increment checkpoint persist error counter on watermark write failure ([#529](https://github.com/rknightion/polylens2otel/issues/529)) ([4ffe2c8](https://github.com/rknightion/polylens2otel/commit/4ffe2c8f9246b829d38c21c2eb6ee3cc3e22fe7c))
+* **phone:** validate phone addresses before connecting ([#537](https://github.com/rknightion/polylens2otel/issues/537)) ([ed57285](https://github.com/rknightion/polylens2otel/commit/ed5728595531973e9a4d3e41f15fc1aff52f4cbb))
+* refresh phone targets and bound concurrent probes ([#497](https://github.com/rknightion/polylens2otel/issues/497)) ([e855321](https://github.com/rknightion/polylens2otel/commit/e8553215f7e4b0a4426e6414271d0cc0c4c85786))
+* **telemetry:** honour OTLP environment headers and TLS settings ([#495](https://github.com/rknightion/polylens2otel/issues/495)) ([02ac711](https://github.com/rknightion/polylens2otel/commit/02ac7112ba18b5c2b1e8d41f92088e2c740d10ce))
+
+
+### Refactoring
+
+* share checkpoint and retry logic and remove unused helpers ([#514](https://github.com/rknightion/polylens2otel/issues/514)) ([8c3f818](https://github.com/rknightion/polylens2otel/commit/8c3f818a6d39f2824b0d78cfe615a72f65476b04))
+
 ## [0.6.4](https://github.com/rknightion/polylens2otel/compare/v0.6.3...v0.6.4) (2026-12-24)
 
 
