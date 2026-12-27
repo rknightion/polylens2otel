@@ -81,7 +81,7 @@ var comments = map[string]string{
 	"otlp.export_interval":                    "OTLP metric export interval.",
 	"otlp.grafana_cloud.instance_id":          "Grafana Cloud instance ID; optional, set together with the token. Leave both empty for a plain OTLP endpoint, which is sent no Authorization header.",
 	"otlp.grafana_cloud.token":                "Grafana Cloud access token; supply only through the environment.",
-	"profiling.pyroscope.endpoint":            "Pyroscope endpoint. Empty leaves profiling endpoint unset.",
+	"profiling.pyroscope.endpoint":            "Pyroscope endpoint; requires https (or http for a loopback host). Empty leaves profiling endpoint unset.",
 	"profiling.pyroscope.application":         "Pyroscope application name.",
 	"profiling.pyroscope.basic_auth_user":     "Pyroscope basic-auth username.",
 	"profiling.pyroscope.basic_auth_password": "Pyroscope basic-auth password; supply only through the environment.",

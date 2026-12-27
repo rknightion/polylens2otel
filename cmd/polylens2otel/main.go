@@ -383,7 +383,7 @@ func newLogger(cfg config.LogConfig, writer io.Writer) (*slog.Logger, error) {
 
 func startProfiler(cfg *config.Config) (*pyroscope.Profiler, error) {
 	p := cfg.Profiling.Pyroscope
-	if p.Endpoint == "" || p.BasicAuthUser == "" || p.BasicAuthPassword == "" {
+	if strings.TrimSpace(p.Endpoint) == "" || p.BasicAuthUser == "" || p.BasicAuthPassword == "" {
 		return nil, nil
 	}
 	return pyroscope.Start(pyroscope.Config{

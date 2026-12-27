@@ -291,3 +291,85 @@ func TestValidateLensEndpointSchemesRejectsInvalidEndpoints(t *testing.T) {
 		}
 	}
 }
+
+func TestValidatePyroscopeEndpointAcceptsEmptyHTTPSAndLoopback(t *testing.T) {
+	t.Parallel()
+
+	base := Default()
+	base.Phone.Enabled = false
+	base.OTLP.Endpoint = "https://collector.example:4318"
+
+	valid := []string{
+		"",
+		"   ",
+		"https://pyroscope.example.invalid:4040",
+		"https://pyroscope.example.invalid:4040/pyroscope",
+		"http://127.0.0.1:4040",
+		"http://127.0.0.2:4040",
+		"http://localhost:4040",
+		"http://LOCALHOST:4040",
+		"http://[::1]:4040",
+	}
+	for _, endpoint := range valid {
+		c := base
+		c.Profiling.Pyroscope.Endpoint = endpoint
+		if err := c.Validate(); err != nil {
+			t.Fatalf("Validate() rejected valid profiling.pyroscope.endpoint %q: %v", endpoint, err)
+		}
+	}
+}
+
+func TestValidatePyroscopeEndpointRejectsInvalidEndpoints(t *testing.T) {
+	t.Parallel()
+
+	base := Default()
+	base.Phone.Enabled = false
+	base.OTLP.Endpoint = "https://collector.example:4318"
+	userInfo := "secretuser" + ":" + "secretpass@"
+
+	invalid := []string{
+		"http://pyroscope.example.invalid:4040",
+		"http://" + userInfo + "pyroscope.example.invalid:4040",
+		"http://localhost.example:4040",
+		"http://0.0.0.0:4040",
+		"ftp://pyroscope.example.invalid:4040",
+		"file:///tmp/pyroscope",
+		"wss://pyroscope.example.invalid:4040",
+		"pyroscope.example.invalid:4040",
+		"https:///pyroscope",
+		"https://:4040",
+		"://bad",
+		"https://" + userInfo + "pyroscope.example.invalid:4040",
+		"https://secretuser@localhost:4040",
+		"http://" + userInfo + "localhost:4040",
+		"https://pyroscope.example.invalid:4040?tenant=example",
+		"https://pyroscope.example.invalid:4040?",
+		"http://localhost:4040?tenant=example",
+		"https://pyroscope.example.invalid:4040#section-canary",
+		"https://pyroscope.example.invalid:4040#",
+		"http://localhost:4040#section-canary",
+		" https://pyroscope.example.invalid:4040",
+		"https://pyroscope.example.invalid:4040 ",
+	}
+
+	for _, raw := range invalid {
+		c := base
+		c.Profiling.Pyroscope.Endpoint = raw
+		err := c.Validate()
+		if err == nil {
+			t.Fatalf("Validate() accepted invalid profiling.pyroscope.endpoint %q", raw)
+		}
+		msg := err.Error()
+		if !strings.Contains(msg, "profiling.pyroscope.endpoint") {
+			t.Fatalf("Validate() error %q for %q did not name profiling.pyroscope.endpoint", msg, raw)
+		}
+		for _, forbidden := range []string{"secretuser", "secretpass", "pyroscope.example.invalid", "localhost.example", "0.0.0.0", "tenant=example", "section-canary"} {
+			if strings.Contains(msg, forbidden) {
+				t.Fatalf("Validate() error %q echoed URL or credentials (%q)", msg, forbidden)
+			}
+		}
+		if strings.TrimSpace(raw) != "" && strings.Contains(msg, raw) {
+			t.Fatalf("Validate() error %q echoed raw URL %q", msg, raw)
+		}
+	}
+}

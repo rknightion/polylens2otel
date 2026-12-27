@@ -304,6 +304,9 @@ func (c Config) Validate() error {
 	if err := lensurl.ValidateWSS("lens.websocket_url", c.Lens.WebSocketURL); err != nil {
 		return err
 	}
+	if err := validatePyroscopeEndpoint(c.Profiling.Pyroscope.Endpoint); err != nil {
+		return err
+	}
 	if c.Lens.PageSize < 1 || c.Lens.PageSize > 5000 {
 		return fmt.Errorf("lens.page_size must be between 1 and 5000")
 	}

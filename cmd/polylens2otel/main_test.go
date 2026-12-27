@@ -82,6 +82,7 @@ func TestCheckConfigNamesInvalidSettings(t *testing.T) {
 		{"PL2O_LOG__LEVEL", "invalid", "log.level"},
 		{"PL2O_LOG__FORMAT", "invalid", "log.format"},
 		{"PL2O_STATE__DIR", "   ", "state.dir"},
+		{"PL2O_PROFILING__PYROSCOPE__ENDPOINT", "http://pyroscope.example.invalid:4040", "profiling.pyroscope.endpoint"},
 	} {
 		t.Run(tc.setting, func(t *testing.T) {
 			t.Setenv(tc.env, tc.value)
