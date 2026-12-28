@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/rknightion/polylens2otel/compare/v0.7.0...v0.7.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **telemetry:** align phone HTTP device identity ([#555](https://github.com/rknightion/polylens2otel/issues/555)) ([e20c9fa](https://github.com/rknightion/polylens2otel/commit/e20c9fa96fa03c6338201c6532380d81faaa011c))
+
 ## [0.7.0](https://github.com/rknightion/polylens2otel/compare/v0.6.4...v0.7.0) (2026-12-27)
 
 
