@@ -121,7 +121,7 @@ func (c *devicesCollector) Collect(ctx context.Context, emitter telemetry.Emitte
 		return err
 	}
 	for _, entry := range devices {
-		deviceEmitter := withDevice(emitter.WithTenant(entry.tenantID), entry.device)
+		deviceEmitter := emitter.WithTenant(entry.tenantID).WithDevice(entry.device.TelemetryDevice())
 		connected := 0.0
 		if entry.device.Connected {
 			connected = 1
@@ -175,7 +175,7 @@ func (c *activeCallsCollector) Collect(ctx context.Context, emitter telemetry.Em
 		for _, call := range calls {
 			byState[call.State]++
 		}
-		dev := deviceSeriesAttributes(entry.device)
+		dev := entry.device.TelemetryDevice()
 		current := make(map[activeCallSeries]float64, len(byState))
 		states := make([]string, 0, len(byState))
 		for state, count := range byState {
@@ -189,7 +189,7 @@ func (c *activeCallsCollector) Collect(ctx context.Context, emitter telemetry.Em
 		if next == nil && len(current) > 0 {
 			next = make(map[activeCallSeries]struct{}, len(current))
 		}
-		deviceEmitter := withDevice(emitter.WithTenant(entry.tenantID), entry.device)
+		deviceEmitter := emitter.WithTenant(entry.tenantID).WithDevice(dev)
 		for _, state := range states {
 			s := activeCallSeries{tenantID: entry.tenantID, device: dev, state: state}
 			if err := deviceEmitter.Gauge(ctx, semconv.PolylensDeviceActiveCallsName, current[s], telemetry.Attr{Key: string(semconv.StateKey), Value: state}); err != nil {
@@ -304,7 +304,7 @@ func (c *firmwareCollector) Collect(ctx context.Context, emitter telemetry.Emitt
 		if entry.device.SoftwareVersion == version {
 			current = 1
 		}
-		if err := withDevice(emitter.WithTenant(entry.tenantID), entry.device).Gauge(ctx, semconv.PolylensDeviceFirmwareCurrentName, current); err != nil {
+		if err := emitter.WithTenant(entry.tenantID).WithDevice(entry.device.TelemetryDevice()).Gauge(ctx, semconv.PolylensDeviceFirmwareCurrentName, current); err != nil {
 			return err
 		}
 	}
@@ -355,20 +355,4 @@ func (c baseCollector) resolveTenants(ctx context.Context) ([]string, error) {
 		ids = append(ids, tenant.ID)
 	}
 	return config.NormalizeTenantIDs(ids), nil
-}
-
-func deviceSeriesAttributes(device lensclient.Device) telemetry.Device {
-	site := ""
-	if device.Site != nil {
-		site = device.Site.Name
-	}
-	return telemetry.Device{
-		ID: device.ID, Name: device.Name, MAC: device.MACAddress, Model: device.HardwareModel, Site: site,
-	}
-}
-
-func withDevice(emitter telemetry.Emitter, device lensclient.Device) telemetry.Emitter {
-	d := deviceSeriesAttributes(device)
-	d.IP = device.InternalIP
-	return emitter.WithDevice(d)
 }

@@ -13,7 +13,7 @@ import (
 	"github.com/rknightion/polylens2otel/internal/telemetry/semconv"
 )
 
-func TestEmitterAddressChangeKeepsOneDeviceMetricSeries(t *testing.T) {
+func TestEmitterDeviceMetricIdentity(t *testing.T) {
 	reader := sdkmetric.NewManualReader()
 	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
 	t.Cleanup(func() {
@@ -23,10 +23,9 @@ func TestEmitterAddressChangeKeepsOneDeviceMetricSeries(t *testing.T) {
 	})
 	emitter := NewEmitter(provider.Meter("test"), lognoop.NewLoggerProvider().Logger("test"), tracenoop.NewTracerProvider().Tracer("test"))
 
-	for _, ip := range []string{"192.0.2.10", "192.0.2.11"} {
-		if err := emitter.WithDevice(Device{ID: "device-1", Name: "deskie", MAC: "00:11:22:33:44:55", Model: "Edge E350", Site: "HQ", IP: ip}).Gauge(context.Background(), "test.device.value", 1); err != nil {
-			t.Fatalf("record device metric: %v", err)
-		}
+	device := Device{ID: "device-1", Name: "deskie", MAC: "00:11:22:33:44:55", Model: "Edge E350", Site: "HQ"}
+	if err := emitter.WithDevice(device).Gauge(context.Background(), "test.device.value", 1); err != nil {
+		t.Fatalf("record device metric: %v", err)
 	}
 
 	var collected metricdata.ResourceMetrics
@@ -35,7 +34,7 @@ func TestEmitterAddressChangeKeepsOneDeviceMetricSeries(t *testing.T) {
 	}
 	points := metricPoints(t, collected, "test.device.value")
 	if len(points) != 1 {
-		t.Fatalf("device metric series = %d; want 1 after address change", len(points))
+		t.Fatalf("device metric series = %d; want 1", len(points))
 	}
 	for key, want := range map[string]string{
 		string(semconv.DeviceIDKey):    "device-1",

@@ -159,11 +159,6 @@ func (e *otelEmitter) WithTenant(id string) Emitter {
 }
 func (e *otelEmitter) WithDevice(d Device) Emitter {
 	c := *e
-	c.base = append([]Attr(nil), e.base...)
-	for _, a := range []Attr{{string(semconv.DeviceIDKey), d.ID}, {string(semconv.DeviceNameKey), d.Name}, {string(semconv.DeviceMACKey), d.MAC}, {string(semconv.DeviceModelKey), d.Model}, {string(semconv.SiteNameKey), d.Site}} {
-		if a.Value != "" {
-			c.base = append(c.base, a)
-		}
-	}
+	c.base = append(append([]Attr(nil), e.base...), d.Attrs()...)
 	return &c
 }

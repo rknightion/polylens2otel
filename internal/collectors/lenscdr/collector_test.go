@@ -43,6 +43,11 @@ func TestCollectParsesFixtureComputesDurationAndDeduplicates(t *testing.T) {
 	if got := logs[0].Attrs[string(semconv.DeviceIDKey)]; got != "482567139733" {
 		t.Errorf("device.id = %q, want fixture device ID", got)
 	}
+	for _, log := range logs {
+		if got := log.Attrs[string(semconv.NetHostIPKey)]; got != "192.0.2.139" {
+			t.Errorf("net.host.ip = %q, want fixture device address", got)
+		}
+	}
 }
 
 func TestCollectWatermarkSurvivesRestart(t *testing.T) {

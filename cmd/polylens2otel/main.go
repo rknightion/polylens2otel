@@ -328,7 +328,7 @@ func resolvePhoneTargetsWithFactory(ctx context.Context, cfg *config.Config, len
 	for _, target := range resolved {
 		targets = append(targets, phonecollector.Target{
 			TenantID:            target.Device.TenantID,
-			Device:              phoneDevice(target.Device, target.Address),
+			Device:              target.Device.TelemetryDevice(),
 			API:                 target.API,
 			StateDir:            cfg.State.Dir,
 			CallLogsInterval:    cfg.Collectors.PhoneCallLogs,
@@ -336,15 +336,6 @@ func resolvePhoneTargetsWithFactory(ctx context.Context, cfg *config.Config, len
 		})
 	}
 	return targets, nil
-}
-
-func phoneDevice(device lensclient.Device, address string) telemetry.Device {
-	site := ""
-	if device.Site != nil {
-		site = device.Site.Name
-	}
-	return telemetry.Device{ID: device.ID, Name: device.Name, MAC: device.MACAddress,
-		Model: device.HardwareModel, Site: site, IP: address}
 }
 
 func ensureStateDir(path string) error {

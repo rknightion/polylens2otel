@@ -32,8 +32,8 @@ func TestCollectorsEmitDegradedAndAPIDisabledFixturesPerInstance(t *testing.T) {
 	deskie := loadDeskFixture(t)
 	extra := &fakeAPI{state: phoneclient.StateAPIDisabled}
 	targets := []Target{
-		{TenantID: "tenant-a", Device: telemetry.Device{ID: "482567139733", Name: "deskie", MAC: "482567139733", Model: "Edge E350", IP: "192.0.2.139"}, API: deskie},
-		{TenantID: "tenant-a", Device: telemetry.Device{ID: "482567908b97", Name: "extra", MAC: "482567908b97", Model: "Edge E350", IP: "192.0.2.175"}, API: extra},
+		{TenantID: "tenant-a", Device: telemetry.Device{ID: "482567139733", Name: "deskie", MAC: "482567139733", Model: "Edge E350"}, API: deskie},
+		{TenantID: "tenant-a", Device: telemetry.Device{ID: "482567908b97", Name: "extra", MAC: "482567908b97", Model: "Edge E350"}, API: extra},
 	}
 	recorder := telemetrytest.New()
 	emitter := recorder.Emitter()

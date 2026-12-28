@@ -52,7 +52,6 @@ func TestRegisterEmitsFixtureDeviceMetrics(t *testing.T) {
 		string(semconv.DeviceMACKey):   "48:25:67:13:97:33",
 		string(semconv.DeviceModelKey): "Edge E350",
 		string(semconv.SiteNameKey):    "Home",
-		string(semconv.NetHostIPKey):   "192.0.2.139",
 	}
 	if !recorder.HasMetric(semconv.PolylensDeviceConnectedName, common, 1) {
 		t.Fatal("missing connected metric for fixture device")
@@ -68,6 +67,11 @@ func TestRegisterEmitsFixtureDeviceMetrics(t *testing.T) {
 	infoAttrs[string(semconv.BuildKey)] = "1321"
 	if !recorder.HasMetric(semconv.PolylensDeviceFirmwareInfoName, infoAttrs, 1) {
 		t.Fatal("missing firmware info metric for fixture device")
+	}
+	for _, metric := range recorder.Metrics() {
+		if _, found := metric.Attrs[string(semconv.NetHostIPKey)]; found {
+			t.Errorf("device metric %s has unexpected %s attribute", metric.Name, semconv.NetHostIPKey)
+		}
 	}
 }
 

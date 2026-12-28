@@ -222,7 +222,7 @@ func (s *Stream) emitDevice(ctx context.Context, payload map[string]any) error {
 		}
 	}
 	emitter := s.cfg.Emitter.WithTenant(d.TenantID).WithDevice(telemetry.Device{
-		ID: d.ID, Name: d.Name, MAC: d.MACAddress, Model: model, Site: site, IP: d.ExternalIP,
+		ID: d.ID, Name: d.Name, MAC: d.MACAddress, Model: model, Site: site,
 	})
 	connected := 0.0
 	if d.Connected {

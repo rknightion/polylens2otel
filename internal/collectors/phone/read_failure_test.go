@@ -111,7 +111,7 @@ func TestPhoneRefreshPreservesCollectorState(t *testing.T) {
 	a, b := pollingPhone(), pollingPhone()
 	b.networkStats.RxPackets = "12"
 	b.callLogs.Placed = append(b.callLogs.Placed, json.RawMessage(`{"StartTime":"2025-01-01T13:00:00"}`))
-	target := Target{TenantID: "tenant", Device: telemetry.Device{ID: "handset", IP: "old.example"}, API: a}
+	target := Target{TenantID: "tenant", Device: telemetry.Device{ID: "handset"}, API: a}
 	targets := NewTargetSet([]Target{target})
 	cfg := &config.Config{
 		Phone:      config.PhoneConfig{Enabled: true},
@@ -134,12 +134,12 @@ func TestPhoneRefreshPreservesCollectorState(t *testing.T) {
 	}
 	attrs := map[string]string{string(semconv.DeviceIDKey): "handset", string(semconv.DirectionKey): "rx"}
 	assertMetric(t, poll(), semconv.PolyphoneNetworkPacketsName, 7, attrs)
-	target.API, target.Device.IP = b, "new.example"
+	target.API = b
 	targets.Replace([]Target{target})
 	r := poll()
 	assertMetric(t, r, semconv.PolyphoneNetworkPacketsName, 5, attrs)
 	if logs := r.Logs(); len(logs) != 1 || logs[0].Attrs[string(semconv.StartedAtKey)] != "2025-01-01T13:00:00" {
-		t.Fatalf("address change should emit only new call records: %v", logs)
+		t.Fatalf("refresh should emit only new call records: %v", logs)
 	}
 }
 
