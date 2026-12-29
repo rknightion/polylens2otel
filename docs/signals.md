@@ -102,6 +102,10 @@ Collector duration panels show the mean since the exporter started. The time sin
 collection has no line until the collector first succeeds after startup.
 The stream message panel shows a gauge reset to zero on each device update; it does not measure the time since the last message.
 
+The firmware inventory shows the latest installed version and build per tenant and device. Its status is `Unknown` when no firmware check sample is available, `Outdated` or `Current` otherwise. The phone API state table shows the latest active probe state per tenant and device. The running build table shows the last reported sample time for each tenant. Shared collector panels select `service_name="polylens2otel"` to exclude other exporters.
+
+The generated [alert rules](https://github.com/rknightion/polylens2otel/blob/main/alerts/polylens2otel.yaml) cover a disabled phone API, an unregistered line, a failed collector run and missing exporter build samples. Empty results are treated as OK; query errors enter the Error state. The silence rule checks for build samples across the whole data source, so one reporting exporter can mask another that has stopped reporting.
+
 Every catalog metric, log event, trace family, and configured Pyroscope profile
 type must appear in at least one panel. `just gen-check` enforces that
 coverage and validates backend-normalized Prometheus names so a plausible but
