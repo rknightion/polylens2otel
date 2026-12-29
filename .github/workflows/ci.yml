@@ -19,10 +19,14 @@ jobs:
   # Fast paths (rknightion/.github docs/changes/README.md): a Renovate pull request that only moves
   # hub reusable workflow pins, a release-please pull request or a vend-sync pull request skips the
   # application suites gated on `needs.changes.outputs.app` below. Lint, security checks and
-  # ci-success always run. No `if:`: on any event but a pull request it answers app 'true'.
+  # ci-success always run. No `if:`: on any event but a pull request it answers app 'true'. On a
+  # push whose tree the merged pull request tested (tested_tree 'true'), those suites do not run
+  # again, except goreleaser-snapshot: a push builds the full matrix, which a pull request does not.
   changes:
     permissions:
       contents: read
+      pull-requests: read # with tested-check: the pull request this push merged
+      checks: read # with tested-check: that pull request's check runs
     uses: rknightion/.github/.github/workflows/changes.yml@5219cef42be4ef05913f17b3a601b6abf7e1f003 # v1.69.13
     with:
       version-files: |
@@ -42,11 +46,14 @@ jobs:
         .github/privacy/identifier-patterns.txt
         .grafana/Dockerfile
         .vended.json
+      tested-check: |
+        ci-success
+        build / check
 
   build-test:
     name: build / check
     needs: [changes]
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.tested_tree != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -169,7 +176,7 @@ jobs:
   docker-build:
     name: docker image build
     needs: [changes]
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.tested_tree != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -192,7 +199,7 @@ jobs:
   grafana:
     name: Grafana assets + generated docs
     needs: [changes]
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.tested_tree != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -222,7 +229,7 @@ jobs:
   semconv:
     name: semconv check
     needs: [changes]
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.tested_tree != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -301,14 +308,28 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           APP: ${{ needs.changes.outputs.app }}
-          SUITES: ${{ needs.build-test.result }} ${{ needs.goreleaser-snapshot.result }} ${{ needs.docker-build.result }} ${{ needs.grafana.result }} ${{ needs.semconv.result }}
+          TESTED: ${{ needs.changes.outputs.tested_tree }}
+          GORELEASER: ${{ needs.goreleaser-snapshot.result }}
+          SUITES: ${{ needs.build-test.result }} ${{ needs.docker-build.result }} ${{ needs.grafana.result }} ${{ needs.semconv.result }}
         run: |
           if [[ "$CHANGES" != success || ( "$APP" != true && "$APP" != false ) ]]; then
             echo "::error::changes gave no verdict (result $CHANGES, app '$APP')"
             exit 1
           fi
+          if [[ "$TESTED" != true && "$TESTED" != false ]]; then
+            echo "::error::changes gave no tested_tree verdict ('$TESTED')"
+            exit 1
+          fi
+          if [[ "$APP" == true && "$GORELEASER" != success ]]; then
+            echo "::error::goreleaser-snapshot had to run, and ended $GORELEASER"
+            exit 1
+          fi
+          must_run="$APP"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$TESTED" == true ]]; then
+            must_run=false
+          fi
           for result in $SUITES; do
-            if [[ "$APP" == true && "$result" != success ]]; then
+            if [[ "$must_run" == true && "$result" != success ]]; then
               echo "::error::the application suites had to run, and one ended $result"
               exit 1
             fi
