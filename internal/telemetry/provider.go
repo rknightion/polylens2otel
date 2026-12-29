@@ -43,6 +43,8 @@ type Providers struct {
 	traces  *sdktrace.TracerProvider
 }
 
+var errOTLPInsecureRequired = errors.New("an http:// OTLP endpoint with Grafana Cloud credentials requires otlp.insecure=true; use https:// for TLS")
+
 func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 	if err := validateOTLPEnvHeaders(); err != nil {
 		return nil, err
@@ -59,6 +61,9 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 	var err error
 	switch o.Protocol {
 	case "", "http":
+		if scheme, _, found := strings.Cut(base, ":"); found && strings.EqualFold(scheme, "http") && h != nil && !o.Insecure {
+			return nil, errOTLPInsecureRequired
+		}
 		mo := []otlpmetrichttp.Option{otlpmetrichttp.WithEndpointURL(base + "/v1/metrics")}
 		lo := []otlploghttp.Option{otlploghttp.WithEndpointURL(base + "/v1/logs")}
 		to := []otlptracehttp.Option{otlptracehttp.WithEndpointURL(base + "/v1/traces")}
@@ -106,7 +111,7 @@ func NewProviders(ctx context.Context, o ProviderOptions) (*Providers, error) {
 		// With credentials configured, plaintext must be asked for by name
 		// and not only implied by the URL scheme.
 		if h != nil && grpcInsecure && !o.Insecure {
-			return nil, errors.New("an http:// OTLP gRPC endpoint with Grafana Cloud credentials requires otlp.insecure=true; use https:// for TLS")
+			return nil, errOTLPInsecureRequired
 		}
 		mo := []otlpmetricgrpc.Option{otlpmetricgrpc.WithEndpoint(grpcBase)}
 		lo := []otlploggrpc.Option{otlploggrpc.WithEndpoint(grpcBase)}

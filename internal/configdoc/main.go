@@ -77,7 +77,7 @@ var comments = map[string]string{
 	"collectors.selfobs_internal":             "Emission interval for exporter self-observability.",
 	"otlp.endpoint":                           "OTLP collector endpoint.",
 	"otlp.protocol":                           "OTLP transport protocol; validation permits http or grpc.",
-	"otlp.insecure":                           "Allow an insecure (plaintext) OTLP transport. An http:// endpoint is plaintext for the http protocol, and the http:// scheme also implies it for grpc, except that grpc with Grafana Cloud credentials requires this to be true for plaintext.",
+	"otlp.insecure":                           "Allow an insecure (plaintext) OTLP transport. With Grafana Cloud credentials, an http:// endpoint requires this to be true for both http and grpc; use https:// for TLS. Without Grafana Cloud credentials, an http:// endpoint implies plaintext.",
 	"otlp.export_interval":                    "OTLP metric export interval.",
 	"otlp.grafana_cloud.instance_id":          "Grafana Cloud instance ID; optional, set together with the token. Leave both empty for a plain OTLP endpoint, which is sent no Authorization header.",
 	"otlp.grafana_cloud.token":                "Grafana Cloud access token; supply only through the environment.",
