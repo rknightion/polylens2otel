@@ -799,9 +799,9 @@
               "queryOptions": {},
               "transformations": [
                 {
-                  "kind": "organize",
+                  "group": "organize",
+                  "kind": "Transformation",
                   "spec": {
-                    "id": "organize",
                     "options": {
                       "includeByName": {
                         "Value": true,
@@ -1062,9 +1062,9 @@
               "queryOptions": {},
               "transformations": [
                 {
-                  "kind": "organize",
+                  "group": "organize",
+                  "kind": "Transformation",
                   "spec": {
-                    "id": "organize",
                     "options": {
                       "includeByName": {
                         "device_name": true,
@@ -1916,9 +1916,9 @@
               "queryOptions": {},
               "transformations": [
                 {
-                  "kind": "organize",
+                  "group": "organize",
+                  "kind": "Transformation",
                   "spec": {
-                    "id": "organize",
                     "options": {
                       "includeByName": {
                         "Value": true,

@@ -170,9 +170,9 @@ def timeseries_options() -> dict:
 
 def organize_fields(columns: dict[str, str]) -> dict:
     return {
-        "kind": "organize",
+        "kind": "Transformation",
+        "group": "organize",
         "spec": {
-            "id": "organize",
             "options": {
                 "includeByName": dict.fromkeys(columns, True),
                 "indexByName": {field: index for index, field in enumerate(columns)},
