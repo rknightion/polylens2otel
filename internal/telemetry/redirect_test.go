@@ -21,7 +21,7 @@ func TestHTTPExportWithCredentialsDoesNotFollowRedirects(t *testing.T) {
 	}))
 	defer server.Close()
 
-	p, err := NewProviders(context.Background(), ProviderOptions{Endpoint: server.URL, InstanceID: "1", Token: "secret", ServiceName: "polylens2otel", Interval: time.Hour})
+	p, err := NewProviders(context.Background(), ProviderOptions{Endpoint: server.URL, InstanceID: "1", Token: "secret", Insecure: true, ServiceName: "polylens2otel", Interval: time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}
