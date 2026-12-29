@@ -168,6 +168,20 @@ def timeseries_options() -> dict:
     }
 
 
+def organize_fields(columns: dict[str, str]) -> dict:
+    return {
+        "kind": "Transformation",
+        "group": "organize",
+        "spec": {
+            "options": {
+                "includeByName": dict.fromkeys(columns, True),
+                "indexByName": {field: index for index, field in enumerate(columns)},
+                "renameByName": columns,
+            },
+        },
+    }
+
+
 def logs_options() -> dict:
     return {
         "showTime": True,
@@ -200,6 +214,7 @@ class Builder:
         mappings: list | None = None,
         threshold_config: dict | None = None,
         transformations: list | None = None,
+        overrides: list | None = None,
         no_value: str = "No data in the selected time range.",
     ) -> dict:
         self._panel_id += 1
@@ -238,7 +253,7 @@ class Builder:
                     "version": VIZ_VERSION,
                     "spec": {
                         "options": options or {},
-                        "fieldConfig": {"defaults": defaults, "overrides": []},
+                        "fieldConfig": {"defaults": defaults, "overrides": overrides or []},
                     },
                 },
             },

@@ -16,6 +16,8 @@ TENANT = 'tenant_id=~"$tenant"'
 FLEET = TENANT + ',site_name=~"$site",device_name=~"$device"'
 COLLECTOR_LABEL = "io_m7kni_exporter_collector_name"
 COLLECTOR = TENANT + f',{COLLECTOR_LABEL}=~"$collector"'
+SHARED_COLLECTOR = COLLECTOR + ',service_name="polylens2otel"'
+DEVICE_IDENTITY = "tenant_id, device_id"
 COLLECTOR_LEGEND = f"{{{{{COLLECTOR_LABEL}}}}}"
 DURATION = "io_m7kni_exporter_collector_duration_seconds"
 LAST_SUCCESS = "io_m7kni_exporter_collector_last_success_timestamp_seconds"
@@ -55,10 +57,22 @@ def _counter_rate(expr: str) -> str:
 def _mean_duration() -> str:
     """Mean collection time since the process started, so that daily collectors still show."""
     total, count = (
-        f"sum by ({COLLECTOR_LABEL}) ({_gauge(f'{DURATION}_{part}{{{COLLECTOR}}}')})"
+        f"sum by ({COLLECTOR_LABEL}) ({_gauge(f'{DURATION}_{part}{{{SHARED_COLLECTOR}}}')})"
         for part in ("sum", "count")
     )
     return f"{total} / {count}"
+
+
+def _firmware_inventory() -> str:
+    info = f"polylens_device_firmware_info{{{FLEET}}}"
+    current = f"polylens_device_firmware_current{{{FLEET}}}"
+    # Keep the newest installed version and use -1 when the separate firmware check has no sample.
+    return (
+        f"topk by ({DEVICE_IDENTITY}) (1, timestamp({info})) * 0 "
+        f"+ on ({DEVICE_IDENTITY}) group_left() "
+        f"(max by ({DEVICE_IDENTITY}) ({current}) or on ({DEVICE_IDENTITY}) "
+        f"(group by ({DEVICE_IDENTITY}) ({info}) * -1))"
+    )
 
 
 def _current_total(expr: str) -> str:
@@ -121,7 +135,14 @@ def _table(
     width: int = 12,
     height: int = 8,
     description: str = "",
+    columns: dict[str, str] | None = None,
+    value_properties: list[dict] | None = None,
 ) -> dict:
+    overrides = (
+        [{"matcher": {"id": "byType", "options": "number"}, "properties": value_properties}]
+        if value_properties
+        else None
+    )
     return builder.panel(
         title,
         "table",
@@ -130,6 +151,8 @@ def _table(
         height=height,
         description=description,
         options={"showHeader": True, "cellHeight": "sm"},
+        transformations=[v2.organize_fields(columns)] if columns else None,
+        overrides=overrides,
     )
 
 
@@ -365,19 +388,31 @@ def _lens(builder: v2.Builder) -> dict:
                     _table(
                         builder,
                         "Firmware inventory",
-                        [
-                            v2.prometheus(
-                                _gauge(f"polylens_device_firmware_info{{{FLEET}}}"),
-                                instant=True,
-                                fmt="table",
-                            ),
-                            v2.prometheus(
-                                _gauge(f"polylens_device_firmware_current{{{FLEET}}}"),
-                                instant=True,
-                                fmt="table",
-                            ),
+                        [v2.prometheus(_firmware_inventory(), instant=True, fmt="table")],
+                        description="Installed version and build, with the latest firmware check reported by Lens.",
+                        columns={
+                            "tenant_id": "Tenant",
+                            "site_name": "Site",
+                            "device_name": "Device",
+                            "version": "Version",
+                            "build": "Build",
+                            "Value": "Firmware status",
+                        },
+                        value_properties=[
+                            {
+                                "id": "mappings",
+                                "value": [
+                                    {
+                                        "type": "value",
+                                        "options": {
+                                            "-1": {"text": "Unknown"},
+                                            "0": {"text": "Outdated"},
+                                            "1": {"text": "Current"},
+                                        },
+                                    }
+                                ],
+                            }
                         ],
-                        description="Installed version/build and whether Lens reports it current.",
                     ),
                     _ts(
                         builder,
@@ -408,10 +443,18 @@ def _phone(builder: v2.Builder) -> dict:
                         "Phone API state",
                         [
                             v2.prometheus(
-                                _gauge(f"polyphone_api_state{{{FLEET}}}"), instant=True, fmt="table"
+                                f"topk by ({DEVICE_IDENTITY}) (1, timestamp(polyphone_api_state{{{FLEET}}} == 1))",
+                                instant=True,
+                                fmt="table",
                             )
                         ],
-                        description="Exactly one of ok, api_disabled, auth_failed, or unreachable is 1 per phone.",
+                        description="Latest active REST API probe state per phone.",
+                        columns={
+                            "tenant_id": "Tenant",
+                            "site_name": "Site",
+                            "device_name": "Phone",
+                            "state": "API state",
+                        },
                     ),
                     _ts(
                         builder,
@@ -565,11 +608,19 @@ def _self_o11y(builder: v2.Builder) -> dict:
                         "Running build",
                         [
                             v2.prometheus(
-                                f"topk by (tenant_id) (1, timestamp(polylens2otel_build_info{{{TENANT}}}))",
+                                f"topk by (tenant_id) (1, timestamp(polylens2otel_build_info{{{TENANT}}})) * 1000",
                                 instant=True,
                                 fmt="table",
                             )
                         ],
+                        columns={
+                            "tenant_id": "Tenant",
+                            "version": "Version",
+                            "commit": "Commit",
+                            "date": "Build date",
+                            "Value": "Last reported",
+                        },
+                        value_properties=[{"id": "unit", "value": "dateTimeAsIso"}],
                     ),
                     _ts(
                         builder,
@@ -594,7 +645,7 @@ def _self_o11y(builder: v2.Builder) -> dict:
                         "Time since last successful collection",
                         [
                             v2.prometheus(
-                                f"time() - max by ({COLLECTOR_LABEL}) ({LAST_SUCCESS}{{{COLLECTOR}}})",
+                                f"time() - max by ({COLLECTOR_LABEL}) ({LAST_SUCCESS}{{{SHARED_COLLECTOR}}})",
                                 COLLECTOR_LEGEND,
                             )
                         ],
@@ -606,7 +657,7 @@ def _self_o11y(builder: v2.Builder) -> dict:
                         "Collector errors",
                         [
                             v2.prometheus(
-                                _counter_rate(f"{ERRORS}{{{COLLECTOR}}}"),
+                                _counter_rate(f"{ERRORS}{{{SHARED_COLLECTOR}}}"),
                                 f"{COLLECTOR_LEGEND} {{{{error_type}}}}",
                             )
                         ],

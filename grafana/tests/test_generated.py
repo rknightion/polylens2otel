@@ -1,4 +1,5 @@
 import json
+import re
 import unittest
 
 import build_dashboard
@@ -161,6 +162,111 @@ class GeneratedArtefactTests(unittest.TestCase):
             defaults["thresholds"],
             {"mode": "absolute", "steps": [{"value": None, "color": "green"}]},
         )
+
+    def test_actionable_shared_collector_panels_scope_every_shared_selector(self):
+        dashboard = build_dashboard.render()
+        for title in (
+            "Collector duration vs expected interval",
+            "Collector duration",
+            "Time since last successful collection",
+            "Collector errors",
+        ):
+            with self.subTest(title=title):
+                queries = self._queries(self._panel(dashboard, title))
+                selectors = re.findall(
+                    r"io_m7kni_exporter_collector_\w+\{([^}]+)\}",
+                    "\n".join(query["expr"] for query in queries),
+                )
+                self.assertTrue(selectors, "panel has no shared collector selectors")
+                for selector in selectors:
+                    self.assertIn(
+                        'service_name="polylens2otel"',
+                        selector.split(","),
+                        "shared collector series are not scoped to polylens2otel",
+                    )
+                    self.assertIn('tenant_id=~"$tenant"', selector)
+                    self.assertIn('io_m7kni_exporter_collector_name=~"$collector"', selector)
+
+    def _table_fields(self, panel):
+        (query,) = self._queries(panel)
+        self.assertTrue(query["instant"])
+        self.assertEqual(query["format"], "table")
+        (organize,) = panel["spec"]["data"]["spec"]["transformations"]
+        self.assertEqual(organize["kind"], "Transformation")
+        self.assertEqual(organize["group"], "organize")
+        self.assertNotIn("id", organize["spec"])
+        return query["expr"], organize["spec"]["options"]["includeByName"]
+
+    def _table_value_config(self, panel, property_id):
+        config = panel["spec"]["vizConfig"]["spec"]["fieldConfig"]
+        self.assertNotIn(property_id, config["defaults"], "leave metadata labels unchanged")
+        (override,) = config["overrides"]
+        self.assertEqual(override["matcher"], {"id": "byType", "options": "number"})
+        return next(prop["value"] for prop in override["properties"] if prop["id"] == property_id)
+
+    def test_actionable_firmware_table_keeps_one_inventory_row_per_tenant_and_device(self):
+        panel = self._panel(build_dashboard.render(), "Firmware inventory")
+        self.assertEqual(
+            len(self._queries(panel)), 1, "firmware inventory must return one joined table"
+        )
+        expr, fields = self._table_fields(panel)
+        self.assertIn(
+            "topk by (tenant_id, device_id) (1, timestamp(polylens_device_firmware_info", expr
+        )
+        self.assertIn("on (tenant_id, device_id) group_left", expr)
+        self.assertIn("polylens_device_firmware_current", expr)
+        self.assertIn("or on (tenant_id, device_id)", expr, "retain devices without status")
+        self.assertEqual(
+            set(fields), {"tenant_id", "device_name", "site_name", "version", "build", "Value"}
+        )
+        status = self._table_value_config(panel, "mappings")[0]["options"]
+        self.assertNotEqual(status["-1"]["text"], status["0"]["text"], "unknown is not outdated")
+        self.assertNotEqual(status["0"]["text"], status["1"]["text"])
+
+    def test_actionable_phone_table_keeps_only_the_latest_active_state(self):
+        panel = self._panel(build_dashboard.render(), "Phone API state")
+        (query,) = self._queries(panel)
+        self.assertIn("== 1", query["expr"], "phone table includes inactive states")
+        expr, fields = self._table_fields(panel)
+        self.assertRegex(
+            expr,
+            r"topk by \(tenant_id, device_id\) \(1, timestamp\(polyphone_api_state\{[^}]+\} == 1\)\)",
+        )
+        self.assertEqual(set(fields), {"tenant_id", "device_name", "site_name", "state"})
+
+    def test_actionable_build_table_converts_sample_time_to_a_readable_date(self):
+        panel = self._panel(build_dashboard.render(), "Running build")
+        (query,) = self._queries(panel)
+        self.assertIn(
+            "* 1000", query["expr"], "Prometheus seconds must become Grafana milliseconds"
+        )
+        expr, fields = self._table_fields(panel)
+        self.assertIn("timestamp(polylens2otel_build_info", expr)
+        self.assertEqual(set(fields), {"tenant_id", "version", "commit", "date", "Value"})
+        self.assertEqual(self._table_value_config(panel, "unit"), "dateTimeAsIso")
+
+    def test_actionable_alerts_treat_empty_healthy_vectors_as_normal(self):
+        rendered = build_rules.render()
+        rules = dict(
+            re.findall(r"^      - uid: (\S+)\n((?:^        .*(?:\n|$))+)", rendered, re.MULTILINE)
+        )
+        self.assertIn("polylens2otel-exporter-silent", rules, "no alert detects a silent exporter")
+        self.assertIn(
+            "expr: 'absent(polylens2otel_build_info)'", rules["polylens2otel-exporter-silent"]
+        )
+        for name in (
+            "phone-api-disabled",
+            "line-unregistered",
+            "collector-unavailable",
+            "exporter-silent",
+        ):
+            with self.subTest(rule=name):
+                rule = rules[f"polylens2otel-{name}"]
+                self.assertIn("noDataState: OK", rule)
+                self.assertIn("execErrState: Error", rule)
+                self.assertRegex(rule, r'(?m)^          description: "[^"\n]+"$')
+                if name in {"line-unregistered", "collector-unavailable"}:
+                    self.assertRegex(rule, r"expr: '1 - \([^']+ == 0\)'")
 
     def test_rules_use_only_catalog_metric_names(self):
         rendered = build_rules.render()

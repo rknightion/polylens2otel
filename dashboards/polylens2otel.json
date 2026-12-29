@@ -784,7 +784,7 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "max without (service_version) (polylens_device_firmware_info{tenant_id=~\"$tenant\",site_name=~\"$site\",device_name=~\"$device\"})",
+                        "expr": "topk by (tenant_id, device_id) (1, timestamp(polylens_device_firmware_info{tenant_id=~\"$tenant\",site_name=~\"$site\",device_name=~\"$device\"})) * 0 + on (tenant_id, device_id) group_left() (max by (tenant_id, device_id) (polylens_device_firmware_current{tenant_id=~\"$tenant\",site_name=~\"$site\",device_name=~\"$device\"}) or on (tenant_id, device_id) (group by (tenant_id, device_id) (polylens_device_firmware_info{tenant_id=~\"$tenant\",site_name=~\"$site\",device_name=~\"$device\"}) * -1))",
                         "format": "table",
                         "instant": true,
                         "legendFormat": "",
@@ -794,35 +794,46 @@
                     },
                     "refId": "A"
                   }
-                },
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "hidden": false,
-                    "query": {
-                      "datasource": {
-                        "name": "${ds_prometheus}"
-                      },
-                      "group": "",
-                      "kind": "DataQuery",
-                      "spec": {
-                        "expr": "max without (service_version) (polylens_device_firmware_current{tenant_id=~\"$tenant\",site_name=~\"$site\",device_name=~\"$device\"})",
-                        "format": "table",
-                        "instant": true,
-                        "legendFormat": "",
-                        "range": false
-                      },
-                      "version": "v0"
-                    },
-                    "refId": "B"
-                  }
                 }
               ],
               "queryOptions": {},
-              "transformations": []
+              "transformations": [
+                {
+                  "group": "organize",
+                  "kind": "Transformation",
+                  "spec": {
+                    "options": {
+                      "includeByName": {
+                        "Value": true,
+                        "build": true,
+                        "device_name": true,
+                        "site_name": true,
+                        "tenant_id": true,
+                        "version": true
+                      },
+                      "indexByName": {
+                        "Value": 5,
+                        "build": 4,
+                        "device_name": 2,
+                        "site_name": 1,
+                        "tenant_id": 0,
+                        "version": 3
+                      },
+                      "renameByName": {
+                        "Value": "Firmware status",
+                        "build": "Build",
+                        "device_name": "Device",
+                        "site_name": "Site",
+                        "tenant_id": "Tenant",
+                        "version": "Version"
+                      }
+                    }
+                  }
+                }
+              ]
             }
           },
-          "description": "Installed version/build and whether Lens reports it current.",
+          "description": "Installed version and build, with the latest firmware check reported by Lens.",
           "id": 19,
           "links": [],
           "title": "Firmware inventory",
@@ -834,7 +845,35 @@
                 "defaults": {
                   "noValue": "No data in the selected time range."
                 },
-                "overrides": []
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byType",
+                      "options": "number"
+                    },
+                    "properties": [
+                      {
+                        "id": "mappings",
+                        "value": [
+                          {
+                            "options": {
+                              "-1": {
+                                "text": "Unknown"
+                              },
+                              "0": {
+                                "text": "Outdated"
+                              },
+                              "1": {
+                                "text": "Current"
+                              }
+                            },
+                            "type": "value"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
               },
               "options": {
                 "cellHeight": "sm",
@@ -1008,7 +1047,7 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "max without (service_version) (polyphone_api_state{tenant_id=~\"$tenant\",site_name=~\"$site\",device_name=~\"$device\"})",
+                        "expr": "topk by (tenant_id, device_id) (1, timestamp(polyphone_api_state{tenant_id=~\"$tenant\",site_name=~\"$site\",device_name=~\"$device\"} == 1))",
                         "format": "table",
                         "instant": true,
                         "legendFormat": "",
@@ -1021,10 +1060,37 @@
                 }
               ],
               "queryOptions": {},
-              "transformations": []
+              "transformations": [
+                {
+                  "group": "organize",
+                  "kind": "Transformation",
+                  "spec": {
+                    "options": {
+                      "includeByName": {
+                        "device_name": true,
+                        "site_name": true,
+                        "state": true,
+                        "tenant_id": true
+                      },
+                      "indexByName": {
+                        "device_name": 2,
+                        "site_name": 1,
+                        "state": 3,
+                        "tenant_id": 0
+                      },
+                      "renameByName": {
+                        "device_name": "Phone",
+                        "site_name": "Site",
+                        "state": "API state",
+                        "tenant_id": "Tenant"
+                      }
+                    }
+                  }
+                }
+              ]
             }
           },
-          "description": "Exactly one of ok, api_disabled, auth_failed, or unreachable is 1 per phone.",
+          "description": "Latest active REST API probe state per phone.",
           "id": 21,
           "links": [],
           "title": "Phone API state",
@@ -1835,7 +1901,7 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "topk by (tenant_id) (1, timestamp(polylens2otel_build_info{tenant_id=~\"$tenant\"}))",
+                        "expr": "topk by (tenant_id) (1, timestamp(polylens2otel_build_info{tenant_id=~\"$tenant\"})) * 1000",
                         "format": "table",
                         "instant": true,
                         "legendFormat": "",
@@ -1848,7 +1914,37 @@
                 }
               ],
               "queryOptions": {},
-              "transformations": []
+              "transformations": [
+                {
+                  "group": "organize",
+                  "kind": "Transformation",
+                  "spec": {
+                    "options": {
+                      "includeByName": {
+                        "Value": true,
+                        "commit": true,
+                        "date": true,
+                        "tenant_id": true,
+                        "version": true
+                      },
+                      "indexByName": {
+                        "Value": 4,
+                        "commit": 2,
+                        "date": 3,
+                        "tenant_id": 0,
+                        "version": 1
+                      },
+                      "renameByName": {
+                        "Value": "Last reported",
+                        "commit": "Commit",
+                        "date": "Build date",
+                        "tenant_id": "Tenant",
+                        "version": "Version"
+                      }
+                    }
+                  }
+                }
+              ]
             }
           },
           "description": "",
@@ -1863,7 +1959,20 @@
                 "defaults": {
                   "noValue": "No data in the selected time range."
                 },
-                "overrides": []
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byType",
+                      "options": "number"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "dateTimeAsIso"
+                      }
+                    ]
+                  }
+                ]
               },
               "options": {
                 "cellHeight": "sm",
@@ -1970,7 +2079,7 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "sum by (io_m7kni_exporter_collector_name) (max without (service_version) (io_m7kni_exporter_collector_duration_seconds_sum{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"})) / sum by (io_m7kni_exporter_collector_name) (max without (service_version) (io_m7kni_exporter_collector_duration_seconds_count{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"}))",
+                        "expr": "sum by (io_m7kni_exporter_collector_name) (max without (service_version) (io_m7kni_exporter_collector_duration_seconds_sum{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\",service_name=\"polylens2otel\"})) / sum by (io_m7kni_exporter_collector_name) (max without (service_version) (io_m7kni_exporter_collector_duration_seconds_count{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\",service_name=\"polylens2otel\"}))",
                         "format": "time_series",
                         "instant": false,
                         "legendFormat": "{{io_m7kni_exporter_collector_name}}",
@@ -2048,7 +2157,7 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "time() - max by (io_m7kni_exporter_collector_name) (io_m7kni_exporter_collector_last_success_timestamp_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"})",
+                        "expr": "time() - max by (io_m7kni_exporter_collector_name) (io_m7kni_exporter_collector_last_success_timestamp_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\",service_name=\"polylens2otel\"})",
                         "format": "time_series",
                         "instant": false,
                         "legendFormat": "{{io_m7kni_exporter_collector_name}}",
@@ -2126,7 +2235,7 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "sum without (service_version) (rate(io_m7kni_exporter_collector_errors_total{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval]))",
+                        "expr": "sum without (service_version) (rate(io_m7kni_exporter_collector_errors_total{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\",service_name=\"polylens2otel\"}[$__rate_interval]))",
                         "format": "time_series",
                         "instant": false,
                         "legendFormat": "{{io_m7kni_exporter_collector_name}} {{error_type}}",
@@ -4192,7 +4301,7 @@
                       "group": "",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "sum by (io_m7kni_exporter_collector_name) (max without (service_version) (io_m7kni_exporter_collector_duration_seconds_sum{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"})) / sum by (io_m7kni_exporter_collector_name) (max without (service_version) (io_m7kni_exporter_collector_duration_seconds_count{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"}))",
+                        "expr": "sum by (io_m7kni_exporter_collector_name) (max without (service_version) (io_m7kni_exporter_collector_duration_seconds_sum{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\",service_name=\"polylens2otel\"})) / sum by (io_m7kni_exporter_collector_name) (max without (service_version) (io_m7kni_exporter_collector_duration_seconds_count{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\",service_name=\"polylens2otel\"}))",
                         "format": "time_series",
                         "instant": false,
                         "legendFormat": "{{io_m7kni_exporter_collector_name}} mean duration",
