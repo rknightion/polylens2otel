@@ -2,9 +2,37 @@ package telemetry
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestHTTPProviderRequiresExplicitInsecure(t *testing.T) {
+	for _, prefix := range []string{"", "METRICS_", "LOGS_", "TRACES_"} {
+		t.Setenv("OTEL_EXPORTER_OTLP_"+prefix+"HEADERS", "")
+	}
+	for _, tc := range []struct {
+		name, protocol, endpoint string
+	}{
+		{"explicit protocol", "http", "http://127.0.0.1:1"},
+		{"default protocol", "", "HTTP://127.0.0.1:1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, err := NewProviders(t.Context(), ProviderOptions{
+				Endpoint: tc.endpoint, Protocol: tc.protocol, InstanceID: "1", Token: "secret", Interval: time.Hour,
+			})
+			if p != nil {
+				ctx, cancel := context.WithCancel(t.Context())
+				cancel()
+				_ = p.Shutdown(ctx)
+				t.Fatal("NewProviders returned providers without the required opt-in")
+			}
+			if err == nil || !strings.Contains(err.Error(), "otlp.insecure=true") {
+				t.Fatalf("expected a diagnostic requiring otlp.insecure=true, got %v", err)
+			}
+		})
+	}
+}
 
 func TestGRPCPlaintextWithCredentialsNeedsInsecure(t *testing.T) {
 	tests := []struct {
