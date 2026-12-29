@@ -9,7 +9,7 @@ groups:
         title: Phone management API is disabled
         condition: A
         for: 2m
-        noDataState: NoData
+        noDataState: OK
         execErrState: Error
         labels:
           pipeline: polylens2otel
@@ -17,6 +17,7 @@ groups:
           source: polylens2otel
         annotations:
           summary: Phone management API is disabled
+          description: "Check whether the REST management API is enabled on {{ $labels.device_name }}."
         data:
           - refId: A
             relativeTimeRange: {from: 300, to: 0}
@@ -31,7 +32,7 @@ groups:
         title: A configured phone line is unregistered
         condition: A
         for: 2m
-        noDataState: NoData
+        noDataState: OK
         execErrState: Error
         labels:
           pipeline: polylens2otel
@@ -39,6 +40,7 @@ groups:
           source: polylens2otel
         annotations:
           summary: A configured phone line is unregistered
+          description: "Check SIP registration for line {{ $labels.line }} on {{ $labels.device_name }} and check registrar reachability."
         data:
           - refId: A
             relativeTimeRange: {from: 300, to: 0}
@@ -46,14 +48,14 @@ groups:
             model:
               datasource: {type: prometheus, uid: grafanacloud-prom}
               editorMode: code
-              expr: 'polyphone_line_registered == 0'
+              expr: '1 - (polyphone_line_registered == 0)'
               instant: true
               refId: A
       - uid: polylens2otel-collector-unavailable
         title: A collector run failed
         condition: A
         for: 2m
-        noDataState: NoData
+        noDataState: OK
         execErrState: Error
         labels:
           pipeline: polylens2otel
@@ -61,6 +63,7 @@ groups:
           source: polylens2otel
         annotations:
           summary: A collector run failed
+          description: "Check exporter logs for the failed {{ $labels.io_m7kni_exporter_collector_name }} collection and its upstream error."
         data:
           - refId: A
             relativeTimeRange: {from: 300, to: 0}
@@ -68,6 +71,29 @@ groups:
             model:
               datasource: {type: prometheus, uid: grafanacloud-prom}
               editorMode: code
-              expr: 'polylens2otel_collector_availability == 0'
+              expr: '1 - (polylens2otel_collector_availability == 0)'
+              instant: true
+              refId: A
+      - uid: polylens2otel-exporter-silent
+        title: The exporter has stopped reporting metrics
+        condition: A
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          pipeline: polylens2otel
+          severity: critical
+          source: polylens2otel
+        annotations:
+          summary: The exporter has stopped reporting metrics
+          description: "No exporter build samples reach Prometheus. Check that polylens2otel is running and can send OTLP metrics."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: grafanacloud-prom
+            model:
+              datasource: {type: prometheus, uid: grafanacloud-prom}
+              editorMode: code
+              expr: 'absent(polylens2otel_build_info)'
               instant: true
               refId: A
