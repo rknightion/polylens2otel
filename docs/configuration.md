@@ -26,6 +26,8 @@ Before upgrading, change any non-loopback Pyroscope endpoint to an HTTPS URL and
 
 ## OTLP authentication and TLS
 
+Before upgrading, if you use Grafana Cloud credentials with an `http://` OTLP endpoint, switch to an `https://` endpoint for TLS or explicitly set `otlp.insecure: true` (or `PL2O_OTLP__INSECURE=true`) for plaintext. Otherwise, the exporter fails at startup for both HTTP and gRPC. Plaintext sends the credentials without transport encryption. The offline `-check-config` does not check this transport setting.
+
 For backends other than Grafana Cloud, leave `otlp.grafana_cloud` unset and pass these OpenTelemetry SDK variables to the exporter process. Keep header values out of YAML and use a TLS endpoint when they carry credentials.
 
 | Setting | Purpose |
