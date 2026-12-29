@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.2](https://github.com/rknightion/polylens2otel/compare/v0.7.1...v0.7.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* align OTLP HTTP configuration checks with gRPC ([#569](https://github.com/rknightion/polylens2otel/issues/569)) ([071d9f0](https://github.com/rknightion/polylens2otel/commit/071d9f0bd0356fe3bab12843424ae546accfc7c4))
+* scope collector panels and alert when the exporter falls silent ([#568](https://github.com/rknightion/polylens2otel/issues/568)) ([2b5d9c5](https://github.com/rknightion/polylens2otel/commit/2b5d9c5e554c4590d2081fc30c52fbd2794b4c76))
+
 ## [0.7.1](https://github.com/rknightion/polylens2otel/compare/v0.7.0...v0.7.1) (2026-12-28)
 
 
