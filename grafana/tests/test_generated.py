@@ -192,8 +192,9 @@ class GeneratedArtefactTests(unittest.TestCase):
         self.assertTrue(query["instant"])
         self.assertEqual(query["format"], "table")
         (organize,) = panel["spec"]["data"]["spec"]["transformations"]
-        self.assertEqual(organize["kind"], "organize")
-        self.assertEqual(organize["spec"]["id"], "organize")
+        self.assertEqual(organize["kind"], "Transformation")
+        self.assertEqual(organize["group"], "organize")
+        self.assertNotIn("id", organize["spec"])
         return query["expr"], organize["spec"]["options"]["includeByName"]
 
     def _table_value_config(self, panel, property_id):
