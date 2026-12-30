@@ -248,17 +248,10 @@ jobs:
       - name: Verify Weaver registry and generated semconv files
         run: just semconv-check </dev/null
 
-  # The lines a pull request adds carry no identifier, email address, public address or credential
-  # shape. The reusable fails on any event but pull_request, so it runs on pull requests only.
-  # Check run: `privacy-sweep / Privacy sweep`.
-  privacy-sweep:
-    if: github.event_name == 'pull_request'
-    permissions:
-      contents: read
-    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@1a6fe37f1b24cacad3349a65e7731cae6e196542 # v1.72.0
-
-  # zizmor fails a pull request on any finding (enforce); push runs upload SARIF instead.
+  # Pull requests run enforcing Zizmor with annotations inside pr-metadata.yml; keep this
+  # push caller on main so Code Scanning continues receiving Zizmor SARIF uploads.
   zizmor:
+    if: github.event_name == 'push'
     permissions:
       contents: read
       security-events: write
@@ -274,19 +267,6 @@ jobs:
       contents: read
     uses: ./.github/workflows/helm.yml
 
-  actionlint:
-    if: github.event_name == 'pull_request'
-    permissions:
-      contents: read
-    uses: rknightion/.github/.github/workflows/actionlint.yml@1a6fe37f1b24cacad3349a65e7731cae6e196542 # v1.72.0
-
-  dependency-review:
-    if: github.event_name == 'pull_request'
-    permissions:
-      contents: read
-      pull-requests: write # same-repository failure comments
-    uses: rknightion/.github/.github/workflows/dependency-review.yml@1a6fe37f1b24cacad3349a65e7731cae6e196542 # v1.72.0
-
   ci-success:
     name: ci-success
     runs-on: ubuntu-latest
@@ -295,7 +275,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # backlog freeze step reads the pull request file list
-    needs: [changes, build-test, python, lint, govulncheck, goreleaser-snapshot, docker-build, grafana, semconv, privacy-sweep, zizmor, helm, actionlint, dependency-review]
+    needs: [changes, build-test, python, lint, govulncheck, goreleaser-snapshot, docker-build, grafana, semconv, zizmor, helm]
     steps:
       - name: Fail if any required job did not pass
         if: ${{ needs.python.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
@@ -334,22 +314,33 @@ jobs:
               exit 1
             fi
           done
+      # Pull requests run enforcing Zizmor with annotations in pr-metadata.yml; push runs must
+      # complete the Code Scanning SARIF upload here.
+      - name: Require zizmor on push
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          ZIZMOR: ${{ needs.zizmor.result }}
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ "$ZIZMOR" != "skipped" ]]; then
+              echo "zizmor: ${ZIZMOR}; expected skipped on a pull request"
+              exit 1
+            fi
+          elif [[ "$ZIZMOR" != "success" ]]; then
+            echo "zizmor: ${ZIZMOR}; must pass on push"
+            exit 1
+          fi
       # A skipped job reports success, so on a pull request the pull request checks must have
       # actually run and passed.
       - name: Fail if a pull request check did not run
         if: ${{ github.event_name == 'pull_request' }}
         env:
-          PRIVACY_SWEEP: ${{ needs.privacy-sweep.result }}
           HELM: ${{ needs.helm.result }}
-          ACTIONLINT: ${{ needs.actionlint.result }}
-          DEPENDENCY_REVIEW: ${{ needs.dependency-review.result }}
         run: |
-          for check in "privacy-sweep:$PRIVACY_SWEEP" "helm:$HELM" "actionlint:$ACTIONLINT" "dependency-review:$DEPENDENCY_REVIEW"; do
-            if [[ "$check" != *:success ]]; then
-              echo "${check}; it must pass on a pull request"
-              exit 1
-            fi
-          done
+          if [[ "$HELM" != "success" ]]; then
+            echo "helm:${HELM}; it must pass on a pull request"
+            exit 1
+          fi
       # Two small guards run here instead of as jobs of their own: each takes seconds, and always()
       # keeps them running when an earlier step failed so neither is ever skipped.
       - name: checkout for the secret hygiene check

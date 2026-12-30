@@ -38,9 +38,16 @@ func TestWorkflowToolchain(t *testing.T) {
 
 func TestRequiredPRChecks(t *testing.T) {
 	ci := readWorkflow(t, "ci")
-	for _, check := range []string{"helm", "actionlint", "dependency-review"} {
-		if !slices.Contains(ci.Strings("jobs.ci-success.needs"), check) {
-			t.Errorf("ci-success does not wait for %s", check)
+	if !slices.Contains(ci.Strings("jobs.ci-success.needs"), "helm") {
+		t.Errorf("ci-success does not wait for helm")
+	}
+	meta := readWorkflow(t, "pr-metadata")
+	if !slices.Contains(meta.Strings("jobs.pr-metadata-success.needs"), "pr-metadata") {
+		t.Errorf("pr-metadata-success does not wait for pr-metadata")
+	}
+	for _, input := range []string{"check-privacy", "check-actionlint", "check-zizmor", "check-dependency-review"} {
+		if !meta.Bool("jobs.pr-metadata.with." + input) {
+			t.Errorf("pr-metadata does not enable %s", input)
 		}
 	}
 }
