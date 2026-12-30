@@ -1,6 +1,6 @@
 # Automatic release candidates. When CI concludes green on main, cut
 # vX.Y.Z-rc.N against the version release-please is already staging in its open
-# release PR, then publish the image and chart for it.
+# release PR, then publish the image, chart and signed binaries for it.
 #
 # The stable release path (release-please.yml) is untouched: it still opens and
 # maintains the release PR, and a stable release still requires an explicit
@@ -73,3 +73,19 @@ jobs:
     uses: ./.github/workflows/publish.yml
     with:
       release_tag: ${{ needs.rc.outputs.tag }}
+
+  binaries:
+    name: release binaries
+    needs: rc
+    if: needs.rc.outputs.tag != ''
+    permissions:
+      contents: write
+      id-token: write
+      packages: write
+      attestations: write
+    uses: rknightion/.github/.github/workflows/binaries.yml@5219cef42be4ef05913f17b3a601b6abf7e1f003 # v1.69.13
+    with:
+      release-tag: ${{ needs.rc.outputs.tag }}
+      install-cosign: true
+      goreleaser-args: "release --clean --skip=docker"
+      pre-cmd: "bash .github/scripts/install-syft.sh"
