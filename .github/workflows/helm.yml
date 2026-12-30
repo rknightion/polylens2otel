@@ -55,7 +55,7 @@ jobs:
     name: helm schema validate (kubeconform)
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/helm-validate.yml@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
+    uses: rknightion/.github/.github/workflows/helm-validate.yml@a37844e40995d68bfcbe040c026960ef7bf65179 # v1.70.2
     with:
       chart-path: charts/polylens2otel
       kubernetes-versions: "1.29.0"
