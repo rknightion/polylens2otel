@@ -1,10 +1,8 @@
 # Automatic release candidates. When CI concludes green on main, cut
 # vX.Y.Z-rc.N against the version release-please is already staging in its open
-# release PR, then publish the image, chart and signed binaries for it.
-#
-# The stable release path (release-please.yml) is untouched: it still opens and
-# maintains the release PR, and a stable release still requires an explicit
-# merge. The RC path never writes to the changelog or the release PR.
+# release PR. The tag is public, but the prerelease stays a draft until the
+# image, chart and signed binaries succeed. Retry failed jobs on that draft.
+# The RC path never writes to the changelog or the release PR.
 name: auto-rc
 
 # Fires off CI's completion rather than the push itself. The old `push:` trigger
@@ -56,6 +54,7 @@ jobs:
       # commit CI ran on — it races ahead on rapid pushes. head_sha is the
       # commit the triggering run actually tested.
       sha: ${{ github.event.workflow_run.head_sha }}
+      draft: true
       image-ref: ghcr.io/rknightion/polylens2otel
 
   # Same image + chart path a stable release takes, just with an RC tag.
@@ -86,6 +85,20 @@ jobs:
     uses: rknightion/.github/.github/workflows/binaries.yml@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
     with:
       release-tag: ${{ needs.rc.outputs.tag }}
+      require-draft: true
       install-cosign: true
       goreleaser-args: "release --clean --skip=docker"
       pre-cmd: "bash .github/scripts/install-syft.sh"
+
+  finalise:
+    needs: [rc, publish, binaries]
+    if: success() && needs.rc.outputs.tag != ''
+    permissions:
+      contents: write
+    uses: rknightion/.github/.github/workflows/finalise-release.yml@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
+    with:
+      release-tag: ${{ needs.rc.outputs.tag }}
+      publisher-results: ${{ needs.publish.result }},${{ needs.binaries.result }}
+      registry-paths: |
+        ghcr.io/${{ github.repository }}
+        ghcr.io/${{ github.repository_owner }}/charts/polylens2otel

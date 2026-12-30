@@ -59,6 +59,7 @@ jobs:
     with:
       trivy-ignore-unfixed: true
       release-tag: ${{ inputs.release_tag }}
+      require-draft: ${{ inputs.release_tag != '' }}
       publish-branch-tags-on-prerelease: false
       dockerfile: Dockerfile
       helm-chart-path: charts/polylens2otel

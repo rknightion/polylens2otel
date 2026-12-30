@@ -1,8 +1,7 @@
 name: Release assets
 
-# Recovery path for a partially published release. This deliberately rebuilds
-# binaries from the immutable release tag; normal releases still flow through
-# release-please.yml.
+# Recover missing binaries from the release tag while the release is still
+# a draft. This manual rebuild does not promote the draft.
 on:
   workflow_dispatch:
     inputs:
@@ -25,6 +24,7 @@ jobs:
     uses: rknightion/.github/.github/workflows/binaries.yml@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
     with:
       release-tag: ${{ inputs.release_tag }}
+      require-draft: true
       install-cosign: true
       goreleaser-args: "release --clean --skip=docker"
       pre-cmd: "bash .github/scripts/install-syft.sh"
