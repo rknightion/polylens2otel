@@ -16,10 +16,12 @@ download your platform archive, `polylens2otel_<version>_SHA256SUMS`, and
 `polylens2otel_<version>_SHA256SUMS.sigstore.json` into an empty directory.
 Use the release version without the leading `v`. For assets published by the
 stable release workflow, use the full commit SHA pinned for `binaries.yml` in
-`.github/workflows/release-please.yml` at the release tag. For assets rebuilt
-from `main`, use the pin in `.github/workflows/release-assets.yml` at the
-commit that ran the rebuild. Do not take the expected signer SHA from the
-bundle itself.
+`.github/workflows/release-please.yml` at the release tag. For a release
+candidate, use the `binaries.yml` pin in `.github/workflows/auto-rc.yml` at
+the `main` revision that ran `auto-rc`. It can differ from the tagged commit.
+For assets rebuilt from `main`, use the pin in
+`.github/workflows/release-assets.yml` at the commit that ran the rebuild.
+Do not take the expected signer SHA from the bundle itself.
 
 From the download directory, verify the manifest with Cosign v3, then check
 the archive against it. The certificate names the shared release workflow, so
