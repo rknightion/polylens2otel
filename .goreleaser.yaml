@@ -41,6 +41,8 @@ snapshot:
   version_template: "{{ incpatch .Version }}-snapshot"
 sboms:
   - artifacts: archive
+release:
+  prerelease: auto
 changelog:
   use: github
   sort: asc
