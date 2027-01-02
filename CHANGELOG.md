@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.3](https://github.com/rknightion/polylens2otel/compare/v0.7.2...v0.7.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* **deps:** update module go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc to v1.48.0 [security] ([#589](https://github.com/rknightion/polylens2otel/issues/589)) ([414a8db](https://github.com/rknightion/polylens2otel/commit/414a8dbba2361b642879ac6baf2868f1cfa58ab3))
+* **deps:** update OpenTelemetry modules for security advisories ([#587](https://github.com/rknightion/polylens2otel/issues/587)) ([b6e6c55](https://github.com/rknightion/polylens2otel/commit/b6e6c55f790824a5bd36c74ffac26e79e53a0a15))
+
 ## [0.7.2](https://github.com/rknightion/polylens2otel/compare/v0.7.1...v0.7.2) (2026-12-29)
 
 
